@@ -27,7 +27,8 @@ with col3:
 
 INDEX_MAP = {
     "^NSEI": "NIFTY 50",
-    "^NSEBANK": "BANK NIFTY"
+    "^NSEBANK": "BANK NIFTY",
+    "^BSESN": "SENSEX"
 }
 
 FNO_WATCHLIST = [
