@@ -15,19 +15,20 @@ IST = timezone(timedelta(hours=5, minutes=30))
 now_ist = datetime.now(IST).strftime("%d-%b-%Y %H:%M:%S IST")
 
 st.title("Master Option Seller v6 + Mahakaal Fib [Cloud Scanner]")
-st.caption(f"Last Updated: **{now_ist}** | Indices (Buy CE/PE) + Grouped F&O Stocks (Sell CE/PE)")
+st.caption(f"Last Updated: **{now_ist}** | Scanning ~90 Liquid F&O Stocks (> ₹500) + Indices")
 
 c1, c2, c3, c4 = st.columns([1, 1.2, 1.2, 1.2])
 with c1:
     tf_choice = st.selectbox("Timeframe", ["15m", "5m"], index=0)
+    show_mode = st.selectbox("Display Filter", ["Actionable Only (READY & 3x Vol)", "All Trending (Include WAIT PB)"], index=0)
 with c2:
-    mode_filter = st.selectbox("Filter Signal", ["All Active Setups", "Bullish Only (BUY CE / SHORT PE)", "Bearish Only (BUY PE / SHORT CE)"])
+    mode_filter = st.selectbox("Direction Filter", ["All Active Setups", "Bullish Only (BUY CE / SHORT PE)", "Bearish Only (BUY PE / SHORT CE)"])
 with c3:
     sound_on = st.toggle("🔔 Browser Sound Alarm", value=True)
     auto_ref = st.toggle("⏱️ Auto-Refresh (60s)", value=False)
 with c4:
     st.write("")
-    if st.button("🔄 Refresh Now (Click Once to Unlock Audio)", use_container_width=True):
+    if st.button("🔄 Refresh Now (Unlock Audio)", use_container_width=True):
         st.cache_data.clear()
 
 def play_alarm():
@@ -66,12 +67,14 @@ SECTORS = {
 
 SECTOR_GROUPS = {
     "INDICES (OPTION BUYING)": ["^NSEI", "^NSEBANK", "^BSESN"],
-    "NIFTY PHARMA": ["LUPIN.NS", "SUNPHARMA.NS", "CIPLA.NS", "DRREDDY.NS", "DIVISLAB.NS", "GLENMARK.NS"],
-    "NIFTY IT": ["INFY.NS", "HCLTECH.NS", "TCS.NS", "TECHM.NS", "KPITTECH.NS", "PERSISTENT.NS"],
-    "DEFENSE & CAPITAL GOODS": ["DATAPATTNS.NS", "MAZDOCK.NS", "COCHINSHIP.NS", "BDL.NS", "HAL.NS", "BEL.NS", "LT.NS", "SIEMENS.NS", "ABB.NS"],
-    "BANKING & FINANCE": ["ICICIBANK.NS", "HDFCBANK.NS", "AXISBANK.NS", "KOTAKBANK.NS", "SBIN.NS", "BAJFINANCE.NS", "BAJAJFINSV.NS", "CHOLAFIN.NS"],
-    "NIFTY AUTO": ["M&M.NS", "MARUTI.NS", "BAJAJ-AUTO.NS", "TVSMOTOR.NS", "EICHERMOT.NS"],
-    "CONSUMER & HEAVYWEIGHTS": ["TRENT.NS", "TITAN.NS", "DIXON.NS", "KAYNES.NS", "HAVELLS.NS", "RELIANCE.NS", "BHARTIARTL.NS", "ADANIENT.NS", "JINDALSTEL.NS"]
+    "NIFTY PHARMA & HEALTHCARE": ["LUPIN.NS", "SUNPHARMA.NS", "CIPLA.NS", "DRREDDY.NS", "DIVISLAB.NS", "GLENMARK.NS", "APOLLOHOSP.NS", "TORNTPHARM.NS", "AUROPHARMA.NS", "ALKEM.NS"],
+    "NIFTY IT": ["INFY.NS", "HCLTECH.NS", "TCS.NS", "TECHM.NS", "KPITTECH.NS", "PERSISTENT.NS", "COFORGE.NS", "LTIM.NS", "MPHASIS.NS"],
+    "DEFENSE & CAPITAL GOODS": ["DATAPATTNS.NS", "MAZDOCK.NS", "COCHINSHIP.NS", "BDL.NS", "HAL.NS", "BEL.NS", "LT.NS", "SIEMENS.NS", "ABB.NS", "CUMMINSIND.NS", "POLYCAB.NS", "ASTRAL.NS"],
+    "BANKING & FINANCE": ["ICICIBANK.NS", "HDFCBANK.NS", "AXISBANK.NS", "KOTAKBANK.NS", "SBIN.NS", "INDUSINDBK.NS", "BAJFINANCE.NS", "BAJAJFINSV.NS", "CHOLAFIN.NS", "SHRIRAMFIN.NS", "MUTHOOTFIN.NS", "SBILIFE.NS", "HDFCLIFE.NS"],
+    "NIFTY AUTO": ["M&M.NS", "MARUTI.NS", "BAJAJ-AUTO.NS", "TVSMOTOR.NS", "EICHERMOT.NS", "HEROMOTOCO.NS", "BHARATFORG.NS", "BALKRISIND.NS"],
+    "METALS & CHEMICALS": ["JINDALSTEL.NS", "JSWSTEEL.NS", "HINDALCO.NS", "VEDL.NS", "PIDILITIND.NS", "SRF.NS", "PIIND.NS", "DEEPAKNTR.NS", "NAVINFLUOR.NS"],
+    "CONSUMER & RETAIL": ["TRENT.NS", "TITAN.NS", "DIXON.NS", "KAYNES.NS", "HAVELLS.NS", "VOLTAS.NS", "HINDUNILVR.NS", "BRITANNIA.NS", "DMART.NS", "INDHOTEL.NS", "ASIANPAINT.NS"],
+    "REALTY, CEMENT & HEAVYWEIGHTS": ["DLF.NS", "GODREJPROP.NS", "OBEROIRLTY.NS", "ULTRACEMCO.NS", "GRASIM.NS", "AMBUJACEM.NS", "RELIANCE.NS", "BHARTIARTL.NS", "ADANIENT.NS", "ADANIPORTS.NS"]
 }
 
 INDEX_NAMES = {"^NSEI": "NIFTY 50", "^NSEBANK": "BANK NIFTY", "^BSESN": "SENSEX"}
@@ -123,9 +126,10 @@ def fetch_and_scan(interval):
                 sdf = sdf.copy()
                 sdf['Date'] = sdf.index.date
                 curr_p = float(sdf.iloc[-1]['Close'])
-                today_s = sdf[sdf['Date'] == sdf.iloc[-1]['Date']]
-                open_p = float(today_s.iloc[0]['Open']) if len(today_s) > 0 else float(sdf.iloc[-2]['Close'])
-                chg = ((curr_p - open_p) / open_p) * 100
+                last_day = sdf['Date'].iloc[-1]
+                prev_days = sdf[sdf['Date'] < last_day]
+                prev_close = float(prev_days.iloc[-1]['Close']) if len(prev_days) > 0 else float(sdf.iloc[0]['Open'])
+                chg = ((curr_p - prev_close) / prev_close) * 100
                 sec_cards.append((s_name, curr_p, chg))
         except Exception:
             continue
@@ -151,9 +155,10 @@ def fetch_and_scan(interval):
                 bar_ts_ist = bar_ts.astimezone(IST) if bar_ts.tzinfo is not None else bar_ts
                 candle_time_str = bar_ts_ist.strftime("%d-%b %H:%M")
 
-                today_df = df[df['Date'] == curr['Date']]
-                day_open = float(today_df.iloc[0]['Open']) if len(today_df) > 0 else price
-                pct_chg = ((price - day_open) / day_open) * 100
+                last_day = df['Date'].iloc[-1]
+                prev_days = df[df['Date'] < last_day]
+                prev_close = float(prev_days.iloc[-1]['Close']) if len(prev_days) > 0 else float(df.iloc[0]['Open'])
+                pct_chg = ((price - prev_close) / prev_close) * 100
 
                 adx = float(curr['ADX'])
                 adx_rising = adx > float(prev['ADX'])
@@ -207,7 +212,7 @@ def fetch_and_scan(interval):
     return sec_cards, grouped_rows, sorted(ready_alerts)
 
 
-with st.spinner("Scanning Live Sectors, Indices & F&O Groups..."):
+with st.spinner("Scanning ~90 Liquid NSE F&O Stocks & Indices..."):
     sec_cards, grouped_rows, ready_alerts = fetch_and_scan(tf_choice)
 
 if "last_alerts" not in st.session_state:
@@ -233,6 +238,8 @@ st.divider()
 
 any_shown = False
 for grp_name, gdf in grouped_rows.items():
+    if "Actionable Only" in show_mode:
+        gdf = gdf[gdf["Score"] >= 2]
     if "Bullish" in mode_filter:
         gdf = gdf[gdf["Side"] == "BULL"]
     elif "Bearish" in mode_filter:
@@ -244,7 +251,7 @@ for grp_name, gdf in grouped_rows.items():
         st.dataframe(gdf.drop(columns=["Side", "Score"]), use_container_width=True, hide_index=True)
 
 if not any_shown:
-    st.warning("No indices or stocks currently meet the ADX 20+ trend criteria.")
+    st.info("No READY or 3x Volume setups right now. Switch 'Display Filter' to 'All Trending' to see stocks waiting for pullback.")
 
 if auto_ref:
     time.sleep(60)
