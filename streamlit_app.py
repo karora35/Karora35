@@ -206,7 +206,7 @@ def fetch_and_scan(interval):
             grouped_rows[grp_name] = gdf
 
     return sec_cards, grouped_rows, sorted(ready_alerts)
-    with st.spinner("Scanning Live Sectors, Indices & F&O Groups..."):
+   with st.spinner("Scanning Live Sectors, Indices & F&O Groups..."):
     sec_cards, grouped_rows, ready_alerts = fetch_and_scan(tf_choice)
 
 if "last_alerts" not in st.session_state:
@@ -248,5 +248,3 @@ if not any_shown:
 if auto_ref:
     time.sleep(60)
     st.rerun()
-
-
