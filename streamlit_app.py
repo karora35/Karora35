@@ -17,7 +17,6 @@ now_ist = datetime.now(IST).strftime("%d-%b-%Y %H:%M:%S IST")
 st.title("Master Option Seller v6 + Mahakaal Fib [Cloud Scanner]")
 st.caption(f"Last Updated: **{now_ist}** | Indices (Buy CE/PE) + Grouped F&O Stocks (Sell CE/PE)")
 
-# Top Controls
 c1, c2, c3, c4 = st.columns([1, 1.2, 1.2, 1.2])
 with c1:
     tf_choice = st.selectbox("Timeframe", ["15m", "5m"], index=0)
@@ -54,7 +53,6 @@ def play_alarm():
         height=0,
     )
 
-# Official NSE Sector Indices
 SECTORS = {
     "NIFTY 50": "^NSEI",
     "BANK NIFTY": "^NSEBANK",
@@ -78,6 +76,7 @@ SECTOR_GROUPS = {
 
 INDEX_NAMES = {"^NSEI": "NIFTY 50", "^NSEBANK": "BANK NIFTY", "^BSESN": "SENSEX"}
 ALL_TICKERS = list(set(list(SECTORS.values()) + [t for grp in SECTOR_GROUPS.values() for t in grp]))
+
 
 def calc_indicators(df, is_index=False):
     if df is None or len(df) < 30:
@@ -206,7 +205,9 @@ def fetch_and_scan(interval):
             grouped_rows[grp_name] = gdf
 
     return sec_cards, grouped_rows, sorted(ready_alerts)
-   with st.spinner("Scanning Live Sectors, Indices & F&O Groups..."):
+
+
+with st.spinner("Scanning Live Sectors, Indices & F&O Groups..."):
     sec_cards, grouped_rows, ready_alerts = fetch_and_scan(tf_choice)
 
 if "last_alerts" not in st.session_state:
