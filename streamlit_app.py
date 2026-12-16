@@ -206,4 +206,47 @@ def fetch_and_scan(interval):
             grouped_rows[grp_name] = gdf
 
     return sec_cards, grouped_rows, sorted(ready_alerts)
+    with st.spinner("Scanning Live Sectors, Indices & F&O Groups..."):
+    sec_cards, grouped_rows, ready_alerts = fetch_and_scan(tf_choice)
+
+if "last_alerts" not in st.session_state:
+    st.session_state.last_alerts = []
+
+if sound_on and ready_alerts and ready_alerts != st.session_state.last_alerts:
+    play_alarm()
+    st.session_state.last_alerts = ready_alerts
+
+if sec_cards:
+    st.subheader("Live Market & Sector Direction")
+    row1 = st.columns(4)
+    for idx, (s_name, s_price, s_chg) in enumerate(sec_cards[:4]):
+        with row1[idx]:
+            st.metric(label=s_name, value=f"{s_price:,.1f}", delta=f"{s_chg:+.2f}%")
+    if len(sec_cards) > 4:
+        row2 = st.columns(4)
+        for idx, (s_name, s_price, s_chg) in enumerate(sec_cards[4:8]):
+            with row2[idx]:
+                st.metric(label=s_name, value=f"{s_price:,.1f}", delta=f"{s_chg:+.2f}%")
+
+st.divider()
+
+any_shown = False
+for grp_name, gdf in grouped_rows.items():
+    if "Bullish" in mode_filter:
+        gdf = gdf[gdf["Side"] == "BULL"]
+    elif "Bearish" in mode_filter:
+        gdf = gdf[gdf["Side"] == "BEAR"]
+
+    if not gdf.empty:
+        any_shown = True
+        st.subheader(f"📌 {grp_name}")
+        st.dataframe(gdf.drop(columns=["Side", "Score"]), use_container_width=True, hide_index=True)
+
+if not any_shown:
+    st.warning("No indices or stocks currently meet the ADX 20+ trend criteria.")
+
+if auto_ref:
+    time.sleep(60)
+    st.rerun()
+
 
