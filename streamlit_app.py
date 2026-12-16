@@ -81,6 +81,14 @@ def run_cloud_scan(interval):
             if price < 500:
                 continue
 
+            # Format Exact Candle Timestamp in IST
+            bar_ts = df.index[-1]
+            if bar_ts.tzinfo is not None:
+                bar_ts_ist = bar_ts.astimezone(IST)
+            else:
+                bar_ts_ist = bar_ts
+            candle_time_str = bar_ts_ist.strftime("%d-%b %H:%M")
+
             today_df = df[df['Date'] == curr['Date']]
             day_open = float(today_df.iloc[0]['Open']) if len(today_df) > 0 else price
             pct_chg = ((price - day_open) / day_open) * 100
@@ -103,8 +111,8 @@ def run_cloud_scan(interval):
                 tgt = sw_high + (sw_rng * 0.66)
                 sig = "SHORT PE (READY)" if (dist_ema <= 0.65 and adx_rising) else ("BIG BUY (3x VOL)" if vol_ratio >= 3.0 else "BULLISH (WAIT PB)")
                 score = 3 if "READY" in sig else (2 if "BIG" in sig else 1)
-                rows.append({"Stock": sym, "Price": round(price, 2), "Day %": round(pct_chg, 2),
-                             "ADX": f"{adx:.1f} {'↑' if adx_rising else '↓'}", "Vol": f"{vol_ratio:.1f}x",
+                rows.append({"Stock": sym, "Candle Time": candle_time_str, "Price": round(price, 2), "Day %": round(pct_chg, 2),
+                             "ADX": f"{adx:.1f} (BULL {'↑' if adx_rising else '↓'})", "Vol": f"{vol_ratio:.1f}x",
                              "Fib Pullback Zone": f"{z_bot:.1f} - {z_top:.1f}", "1.66 Target": round(tgt, 1),
                              "Action Signal": sig, "Side": "BULL", "Score": score})
             elif bear:
@@ -112,8 +120,8 @@ def run_cloud_scan(interval):
                 tgt = sw_low - (sw_rng * 0.66)
                 sig = "SHORT CE (READY)" if (dist_ema <= 0.65 and adx_rising) else ("BIG SELL (3x VOL)" if vol_ratio >= 3.0 else "BEARISH (WAIT PB)")
                 score = 3 if "READY" in sig else (2 if "BIG" in sig else 1)
-                rows.append({"Stock": sym, "Price": round(price, 2), "Day %": round(pct_chg, 2),
-                             "ADX": f"{adx:.1f} {'↑' if adx_rising else '↓'}", "Vol": f"{vol_ratio:.1f}x",
+                rows.append({"Stock": sym, "Candle Time": candle_time_str, "Price": round(price, 2), "Day %": round(pct_chg, 2),
+                             "ADX": f"{adx:.1f} (BEAR {'↑' if adx_rising else '↓'})", "Vol": f"{vol_ratio:.1f}x",
                              "Fib Pullback Zone": f"{z_bot:.1f} - {z_top:.1f}", "1.66 Target": round(tgt, 1),
                              "Action Signal": sig, "Side": "BEAR", "Score": score})
         except Exception:
