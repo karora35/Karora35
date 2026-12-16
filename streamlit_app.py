@@ -1,8 +1,10 @@
+import time
 import warnings
 from datetime import datetime, timezone, timedelta
 import numpy as np
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 import yfinance as yf
 
 warnings.filterwarnings("ignore")
@@ -13,33 +15,59 @@ IST = timezone(timedelta(hours=5, minutes=30))
 now_ist = datetime.now(IST).strftime("%d-%b-%Y %H:%M:%S IST")
 
 st.title("Master Option Seller v6 + Mahakaal Fib [Cloud Scanner]")
-st.caption(f"Last Updated: **{now_ist}** | Live Sector Heatmap + Grouped F&O Setups (> ₹500)")
+st.caption(f"Last Updated: **{now_ist}** | Indices (Buy CE/PE) + Grouped F&O Stocks (Sell CE/PE)")
 
-col1, col2, col3 = st.columns([1, 1, 2])
-with col1:
+# Top Controls
+c1, c2, c3, c4 = st.columns([1, 1.2, 1.2, 1.2])
+with c1:
     tf_choice = st.selectbox("Timeframe", ["15m", "5m"], index=0)
-with col2:
-    mode_filter = st.selectbox("Filter Signal", ["All Active Setups", "Bullish Only (SHORT PE)", "Bearish Only (SHORT CE)"])
-with col3:
+with c2:
+    mode_filter = st.selectbox("Filter Signal", ["All Active Setups", "Bullish Only (BUY CE / SHORT PE)", "Bearish Only (BUY PE / SHORT CE)"])
+with c3:
+    sound_on = st.toggle("🔔 Browser Sound Alarm", value=True)
+    auto_ref = st.toggle("⏱️ Auto-Refresh (60s)", value=False)
+with c4:
     st.write("")
-    if st.button("🔄 Refresh Live Market Data", use_container_width=True):
+    if st.button("🔄 Refresh Now (Click Once to Unlock Audio)", use_container_width=True):
         st.cache_data.clear()
 
-# Sector ETFs / Indices for Top Red/Green Sentiment Strip
+def play_alarm():
+    components.html(
+        """
+        <script>
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, ctx.currentTime);
+            osc.frequency.setValueAtTime(1100, ctx.currentTime + 0.15);
+            gain.gain.setValueAtTime(0.3, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.45);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.45);
+        } catch(e) {}
+        </script>
+        """,
+        height=0,
+    )
+
+# Official NSE Sector Indices
 SECTORS = {
     "NIFTY 50": "^NSEI",
     "BANK NIFTY": "^NSEBANK",
     "SENSEX": "^BSESN",
-    "NIFTY IT": "ITBEES.NS",
-    "NIFTY PHARMA": "PHARMABEES.NS",
-    "NIFTY AUTO": "AUTOBEES.NS",
-    "NIFTY METAL": "METALIETF.NS",
-    "DEFENSE / INFRA": "INFRABEES.NS"
+    "NIFTY IT": "^CNXIT",
+    "NIFTY PHARMA": "^CNXPHARMA",
+    "NIFTY AUTO": "^CNXAUTO",
+    "NIFTY METAL": "^CNXMETAL",
+    "NIFTY INFRA": "^CNXINFRA"
 }
 
-# Grouped Watchlist by Sector
 SECTOR_GROUPS = {
-    "INDICES": ["^NSEI", "^NSEBANK", "^BSESN"],
+    "INDICES (OPTION BUYING)": ["^NSEI", "^NSEBANK", "^BSESN"],
     "NIFTY PHARMA": ["LUPIN.NS", "SUNPHARMA.NS", "CIPLA.NS", "DRREDDY.NS", "DIVISLAB.NS", "GLENMARK.NS"],
     "NIFTY IT": ["INFY.NS", "HCLTECH.NS", "TCS.NS", "TECHM.NS", "KPITTECH.NS", "PERSISTENT.NS"],
     "DEFENSE & CAPITAL GOODS": ["DATAPATTNS.NS", "MAZDOCK.NS", "COCHINSHIP.NS", "BDL.NS", "HAL.NS", "BEL.NS", "LT.NS", "SIEMENS.NS", "ABB.NS"],
@@ -84,11 +112,10 @@ def calc_indicators(df, is_index=False):
     df['Minus_DI'] = minus_di
     return df
 
-@st.cache_data(ttl=60)
+@st.cache_data(ttl=55)
 def fetch_and_scan(interval):
     data = yf.download(ALL_TICKERS, period="5d", interval=interval, group_by="ticker", progress=False, threads=True)
     
-    # 1. Sector Strip Data
     sec_cards = []
     for s_name, s_tkr in SECTORS.items():
         try:
@@ -104,8 +131,9 @@ def fetch_and_scan(interval):
         except Exception:
             continue
 
-    # 2. Grouped Stock Scan
     grouped_rows = {}
+    ready_alerts = []
+
     for grp_name, tickers in SECTOR_GROUPS.items():
         rows = []
         for ticker in tickers:
@@ -149,8 +177,11 @@ def fetch_and_scan(interval):
                 if bull:
                     z_top, z_bot = sw_high - (sw_rng * 0.382), sw_high - (sw_rng * 0.618)
                     tgt = sw_high + (sw_rng * 0.66)
-                    sig = "SHORT PE (READY)" if (dist_ema <= 0.65 and adx_rising) else ("BIG BUY (3x VOL)" if (not is_idx and vol_ratio >= 3.0) else "BULLISH (WAIT PB)")
+                    ready_lbl = "BUY CE (READY)" if is_idx else "SHORT PE (READY)"
+                    sig = ready_lbl if (dist_ema <= 0.65 and adx_rising) else ("BIG BUY (3x VOL)" if (not is_idx and vol_ratio >= 3.0) else "BULLISH (WAIT PB)")
                     score = 3 if "READY" in sig else (2 if "BIG" in sig else 1)
+                    if score >= 2:
+                        ready_alerts.append(f"{sym}:{sig}:{candle_time_str}")
                     rows.append({"Stock": sym, "Candle Time": candle_time_str, "Price": round(price, 2), "Day %": round(pct_chg, 2),
                                  "ADX": f"{adx:.1f} (BULL {'↑' if adx_rising else '↓'})", "Vol": vol_str,
                                  "Fib Pullback Zone": f"{z_bot:.1f} - {z_top:.1f}", "1.66 Target": round(tgt, 1),
@@ -158,8 +189,11 @@ def fetch_and_scan(interval):
                 elif bear:
                     z_bot, z_top = sw_low + (sw_rng * 0.382), sw_low + (sw_rng * 0.618)
                     tgt = sw_low - (sw_rng * 0.66)
-                    sig = "SHORT CE (READY)" if (dist_ema <= 0.65 and adx_rising) else ("BIG SELL (3x VOL)" if (not is_idx and vol_ratio >= 3.0) else "BEARISH (WAIT PB)")
+                    ready_lbl = "BUY PE (READY)" if is_idx else "SHORT CE (READY)"
+                    sig = ready_lbl if (dist_ema <= 0.65 and adx_rising) else ("BIG SELL (3x VOL)" if (not is_idx and vol_ratio >= 3.0) else "BEARISH (WAIT PB)")
                     score = 3 if "READY" in sig else (2 if "BIG" in sig else 1)
+                    if score >= 2:
+                        ready_alerts.append(f"{sym}:{sig}:{candle_time_str}")
                     rows.append({"Stock": sym, "Candle Time": candle_time_str, "Price": round(price, 2), "Day %": round(pct_chg, 2),
                                  "ADX": f"{adx:.1f} (BEAR {'↑' if adx_rising else '↓'})", "Vol": vol_str,
                                  "Fib Pullback Zone": f"{z_bot:.1f} - {z_top:.1f}", "1.66 Target": round(tgt, 1),
@@ -171,33 +205,5 @@ def fetch_and_scan(interval):
             gdf = pd.DataFrame(rows).sort_values(by=["Score", "Day %"], ascending=[False, False]).reset_index(drop=True)
             grouped_rows[grp_name] = gdf
 
-    return sec_cards, grouped_rows
+    return sec_cards, grouped_rows, sorted(ready_alerts)
 
-with st.spinner("Scanning Live Sectors, Indices & F&O Groups..."):
-    sec_cards, grouped_rows = fetch_and_scan(tf_choice)
-
-# --- TOP RED / GREEN SECTOR SENTIMENT STRIP ---
-if sec_cards:
-    st.subheader("Live Market & Sector Direction")
-    cols = st.columns(len(sec_cards))
-    for idx, (s_name, s_price, s_chg) in enumerate(sec_cards):
-        with cols[idx]:
-            st.metric(label=s_name, value=f"{s_price:,.1f}", delta=f"{s_chg:+.2f}%")
-
-st.divider()
-
-# --- GROUPED SECTOR TABLES ---
-any_shown = False
-for grp_name, gdf in grouped_rows.items():
-    if mode_filter == "Bullish Only (SHORT PE)":
-        gdf = gdf[gdf["Side"] == "BULL"]
-    elif mode_filter == "Bearish Only (SHORT CE)":
-        gdf = gdf[gdf["Side"] == "BEAR"]
-
-    if not gdf.empty:
-        any_shown = True
-        st.subheader(f"📌 {grp_name}")
-        st.dataframe(gdf.drop(columns=["Side", "Score"]), use_container_width=True, hide_index=True)
-
-if not any_shown:
-    st.warning("No indices or stocks currently meet the ADX 20+ trend criteria for the selected filter.")
