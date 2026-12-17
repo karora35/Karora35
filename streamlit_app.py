@@ -206,6 +206,7 @@ def fetch_and_scan(interval):
 
     grouped_rows = {}
     ready_alerts = []
+    is_live_market = dt_time(9, 15) <= datetime.now(IST).time() <= dt_time(15, 30)
 
     for grp_name, tickers in SECTOR_GROUPS.items():
         rows = []
@@ -222,15 +223,17 @@ def fetch_and_scan(interval):
                 if not is_idx and price < 50:
                     continue
 
-                                bar_ts = df.index[-1]
+                bar_ts = df.index[-1]
                 bar_ts_ist = bar_ts.astimezone(IST) if bar_ts.tzinfo is not None else bar_ts
                 bar_time = bar_ts_ist.time()
                 candle_time_str = bar_ts_ist.strftime("%d-%b %H:%M")
 
-                is_live_market = dt_time(9, 15) <= now_ist_dt.time() <= dt_time(15, 30)
                 if is_live_market and bar_time > dt_time(14, 30):
                     continue
 
+                last_day = df['Date'].iloc[-1]
+                today_df = df[df['Date'] == last_day]
+                prev_days = df[df['Date'] < last_day]
                 prev_close = float(prev_days.iloc[-1]['Close']) if len(prev_days) > 0 else float(today_df.iloc[0]['Open'])
                 
                 day_open = float(today_df.iloc[0]['Open'])
@@ -334,10 +337,6 @@ def fetch_and_scan(interval):
                     z_bot, z_top = sw_low + (sw_rng * 0.382), sw_low + (sw_rng * 0.618)
                     tgt = sw_low - (sw_rng * 0.66)
                     ready_lbl = "BUY PE (READY)" if is_idx else "SHORT CE (READY)"
-
-
-
-                    ready_lbl = "BUY PE (READY)" if is_idx else "SHORT CE (READY)"
                     sig = ready_lbl if (dist_ema <= 0.65 and adx_rising) else ("BIG SELL (3x VOL)" if (not is_idx and vol_ratio >= 3.0) else "BEARISH (WAIT PB)")
                     score = 3 if "READY" in sig else (2 if "BIG" in sig else 1)
                     if score >= 2:
@@ -356,6 +355,7 @@ def fetch_and_scan(interval):
             grouped_rows[grp_name] = gdf
 
     return sector_pct_lookup, grouped_rows, sorted(ready_alerts)
+
 
 
 with st.spinner("Scanning ~215 Liquid NSE F&O Stocks & Indices..."):
