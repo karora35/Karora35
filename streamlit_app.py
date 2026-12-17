@@ -227,8 +227,13 @@ def fetch_and_scan(interval):
                 bar_time = bar_ts_ist.time()
                 candle_time_str = bar_ts_ist.strftime("%d-%b %H:%M")
 
-                if bar_time > dt_time(14, 30):
-                    continue
+                #if bar_time > dt_time(14, 30):
+                # Replace: if bar_time > dt_time(14, 30):
+is_live_market = dt_time(9, 15) <= now_ist_dt.time() <= dt_time(15, 30)
+if is_live_market and bar_time > dt_time(14, 30):
+    continue
+ 
+                continue
 
                 last_day = df['Date'].iloc[-1]
                 today_df = df[df['Date'] == last_day]
