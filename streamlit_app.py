@@ -222,22 +222,15 @@ def fetch_and_scan(interval):
                 if not is_idx and price < 50:
                     continue
 
-                bar_ts = df.index[-1]
+                                bar_ts = df.index[-1]
                 bar_ts_ist = bar_ts.astimezone(IST) if bar_ts.tzinfo is not None else bar_ts
                 bar_time = bar_ts_ist.time()
                 candle_time_str = bar_ts_ist.strftime("%d-%b %H:%M")
 
-                #if bar_time > dt_time(14, 30):
-                # Replace: if bar_time > dt_time(14, 30):
-is_live_market = dt_time(9, 15) <= now_ist_dt.time() <= dt_time(15, 30)
-if is_live_market and bar_time > dt_time(14, 30):
-    continue
- 
-                continue
+                is_live_market = dt_time(9, 15) <= now_ist_dt.time() <= dt_time(15, 30)
+                if is_live_market and bar_time > dt_time(14, 30):
+                    continue
 
-                last_day = df['Date'].iloc[-1]
-                today_df = df[df['Date'] == last_day]
-                prev_days = df[df['Date'] < last_day]
                 prev_close = float(prev_days.iloc[-1]['Close']) if len(prev_days) > 0 else float(today_df.iloc[0]['Open'])
                 
                 day_open = float(today_df.iloc[0]['Open'])
