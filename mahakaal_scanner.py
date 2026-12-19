@@ -5,7 +5,7 @@ import numpy as np
 import yfinance as yf
 from datetime import time as dtime
 
-st.set_page_config(page_title="MAHAKAAL | 1-Lot Option Seller & Trap Radar", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="MAHAKAAL | 1-Lot Seller & Trap Radar", layout="wide", initial_sidebar_state="collapsed")
 
 st.markdown("""
 <style>
@@ -31,7 +31,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Subset of liquid NSE F&O stocks typically requiring lower 1-lot SPAN margin (~₹85k - ₹1.5L)
 LOW_MARGIN_FNO = {
     "BANKBARODA", "PNB", "CANBK", "IDFCFIRSTB", "FEDERALBNK", "BANDHANBNK", "CUB",
     "NATIONALUM", "VEDL", "TATASTEEL", "NMDC", "HINDALCO", "ONGC", "NTPC", "POWERGRID",
@@ -52,7 +51,6 @@ FNO_UNIVERSE = sorted(list(LOW_MARGIN_FNO | {
 }))
 
 def play_browser_chime():
-    """Plays a clean 2-tone Web Audio alert directly in the user's browser."""
     components.html("""
     <script>
     try {
@@ -72,6 +70,17 @@ def play_browser_chime():
         playTone(660, 0.0, 0.16);
         playTone(880, 0.17, 0.24);
     } catch (e) {}
+    </script>
+    """, height=0, width=0)
+
+def enable_auto_refresh(seconds: int = 60):
+    components.html(f"""
+    <script>
+        setTimeout(function() {{
+            window.parent.document.querySelectorAll('button').forEach(btn => {{
+                if (btn.innerText.includes('🔄')) {{ btn.click(); }}
+            }});
+        }}, {seconds * 1000});
     </script>
     """, height=0, width=0)
 
@@ -150,10 +159,15 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
             ltp = round(float(day_df["Close"].iloc[-1]), 2)
             pct_chg = round(((ltp - prev_close) / prev_close) * 100, 2)
             rb_rng = max(0.05, round(rb_high - rb_low, 2))
+            rb_mid = round(rb_low + (rb_rng * 0.5), 2)
 
             post_rb = active_df.iloc[rb_idx + 1:] if rb_idx + 1 < len(active_df) else active_df.iloc[-1:]
-            poked_above = round(float(post_rb["High"].max()), 2) > rb_high
-            poked_below = round(float(post_rb["Low"].min()), 2) < rb_low
+
+            # Find exact timestamp when poke & trap/breakout occurred
+            bull_poke_bars = post_rb[post_rb["High"] > rb_high]
+            bear_poke_bars = post_rb[post_rb["Low"] < rb_low]
+            poked_above = not bull_poke_bars.empty
+            poked_below = not bear_poke_bars.empty
 
             day_rng = max(0.01, float(day_df["High"].max() - day_df["Low"].min()))
             pos_pct = min(94, max(4, int(((ltp - float(day_df["Low"].min())) / day_rng) * 100)))
@@ -166,16 +180,20 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
                 "st": round(st_lvl, 2), "st_dir": st_dir, "ema5": ema5, "pos": pos_pct
             }
 
-            # 1. OPTION SELLING & TRAP SETUPS
-            if poked_above and ltp <= rb_high:
+            # 1. FAKEOUT-FILTERED OPTION SELLING & TRAP SETUPS
+            # Requires: poked above RB High AND closed back below 0.50 Midpoint with Bearish ST
+            if poked_above and ltp <= rb_mid and st_dir == -1:
+                trig_time = bull_poke_bars.index[-1].strftime("%H:%M")
                 base_card.update({
-                    "badge": f"🪤 {rb_tag} BULL TRAP", "pill_cls": "pill-trap",
+                    "badge": f"🪤 {rb_tag} BULL TRAP @{trig_time}", "pill_cls": "pill-trap",
                     "action": f"SELL CE > ₹{safe_ce:.1f} | SL > {rb_high:.2f}", "score": 3
                 })
                 sell_traps.append(base_card)
-            elif poked_below and ltp >= rb_low:
+            # Requires: poked below RB Low AND closed back above 0.50 Midpoint with Bullish ST
+            elif poked_below and ltp >= rb_mid and st_dir == 1:
+                trig_time = bear_poke_bars.index[-1].strftime("%H:%M")
                 ext_up = (ltp - rb_high) / rb_rng
-                tag_lbl = f"🪤 {rb_tag} BEAR TRAP" if ext_up <= 2.0 else f"✅ {rb_tag} TRAP RUNNER"
+                tag_lbl = f"🪤 {rb_tag} BEAR TRAP @{trig_time}" if ext_up <= 2.0 else f"✅ {rb_tag} TRAP RUN @{trig_time}"
                 base_card.update({
                     "badge": tag_lbl, "pill_cls": "pill-trap",
                     "action": f"SELL PE < ₹{safe_pe:.1f} | SL < {rb_low:.2f}",
@@ -183,30 +201,31 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
                 })
                 sell_traps.append(base_card)
             elif rb_low <= ltp <= rb_high and len(post_rb) >= 4:
+                trig_time = post_rb.index[-1].strftime("%H:%M")
                 base_card.update({
-                    "badge": f"🧊 {rb_tag} THETA ZONE", "pill_cls": "pill-blue",
+                    "badge": f"🧊 {rb_tag} THETA @{trig_time}", "pill_cls": "pill-blue",
                     "action": f"CE > {safe_ce:.1f} / PE < {safe_pe:.1f}", "score": 2
                 })
                 sell_traps.append(base_card)
 
-            # 2. SELECTIVE OPTION BUYING SETUPS
-            elif ltp > rb_high and st_dir == 1:
+            # 2. SELECTIVE OPTION BUYING (Requires at least 2 bars outside RB to filter 1-bar fakeouts)
+            elif ltp > rb_high and st_dir == 1 and len(bull_poke_bars) >= 2:
                 ext = round((ltp - rb_high) / rb_rng, 2)
                 if ext <= 1.6:
+                    trig_time = bull_poke_bars.index[1].strftime("%H:%M")
                     near_ema = (abs(ltp - ema5) / ltp * 100) <= 0.35
                     base_card.update({
-                        "badge": f"🚀 BUY CE ({'5EMA RETEST' if near_ema else f'{ext}x RB'})",
-                        "pill_cls": "pill-bull",
+                        "badge": f"🚀 BUY CE @{trig_time}", "pill_cls": "pill-bull",
                         "action": f"TGT: ₹{safe_ce:.1f} | SL: {rb_low:.2f}", "score": 2 if near_ema else 1
                     })
                     buy_breakouts.append(base_card)
-            elif ltp < rb_low and st_dir == -1:
+            elif ltp < rb_low and st_dir == -1 and len(bear_poke_bars) >= 2:
                 ext = round((rb_low - ltp) / rb_rng, 2)
                 if ext <= 1.6:
+                    trig_time = bear_poke_bars.index[1].strftime("%H:%M")
                     near_ema = (abs(ltp - ema5) / ltp * 100) <= 0.35
                     base_card.update({
-                        "badge": f"🔻 BUY PE ({'5EMA RETEST' if near_ema else f'{ext}x RB'})",
-                        "pill_cls": "pill-bear",
+                        "badge": f"🔻 BUY PE @{trig_time}", "pill_cls": "pill-bear",
                         "action": f"TGT: ₹{safe_pe:.1f} | SL: {rb_high:.2f}", "score": 2 if near_ema else 1
                     })
                     buy_breakouts.append(base_card)
@@ -217,22 +236,27 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
     buy_breakouts.sort(key=lambda x: (x["score"], abs(x["pct"])), reverse=True)
     return sell_traps[:5], buy_breakouts[:5]
 
-# --- TOP CONTROL BAR ---
-h1, h2, h3, h4, h5 = st.columns([2.1, 1.2, 1.1, 1.0, 0.6])
+# --- TOP CONTROL BAR WITH 60s AUTO-REFRESH ---
+h1, h2, h3, h4, h5, h6 = st.columns([1.9, 1.1, 1.0, 0.9, 0.9, 0.5])
 with h1:
-    st.markdown("<div style='font-size:17.5px; font-weight:800; color:#F8FAFC; padding-top:4px;'>⚡ MAHAKAAL | 1-Lot Seller & Trap Radar</div>", unsafe_allow_html=True)
+    st.markdown("<div style='font-size:16.5px; font-weight:800; color:#F8FAFC; padding-top:4px;'>⚡ MAHAKAAL | 1-Lot Seller Radar</div>", unsafe_allow_html=True)
 with h2:
     sess_mode = st.selectbox("Session", ["Auto (Full Day)", "Session 1 (Morning)", "Session 2 (Afternoon)"], index=0, label_visibility="collapsed")
 with h3:
-    low_margin_only = st.checkbox("💰 Low-Margin 1-Lot", value=True)
+    low_margin_only = st.checkbox("💰 Low-Margin", value=True)
 with h4:
-    sound_on = st.checkbox("🔔 Sound Alert", value=True)
+    auto_refresh = st.checkbox("⏱️ 60s Auto", value=False)
 with h5:
+    sound_on = st.checkbox("🔔 Sound", value=True)
+with h6:
     if st.button("🔄", use_container_width=True, help="Scan Now"):
         st.rerun()
 
+if auto_refresh:
+    enable_auto_refresh(60)
+
 target_pool = sorted(list(LOW_MARGIN_FNO)) if low_margin_only else FNO_UNIVERSE
-with st.spinner("Scanning traps & option setups..."):
+with st.spinner("Scanning confirmed traps & setups..."):
     top_sell, top_buy = scan_option_setups(target_pool, session_mode=sess_mode)
 
 if "seen_alerts" not in st.session_state:
@@ -247,7 +271,7 @@ st.session_state.seen_alerts = current_keys
 def render_row(header_html: str, items: list, dot_col: str, border_col: str):
     st.markdown(header_html, unsafe_allow_html=True)
     if not items:
-        st.info("No active setups in this bucket right now — try unchecking 'Low-Margin 1-Lot' or switching Session.")
+        st.info("No confirmed setups right now — waiting for 0.50 midpoint + Supertrend confirmation.")
         return
     cols = st.columns(5)
     for idx in range(5):
@@ -275,5 +299,6 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str):
             </div>
             """, unsafe_allow_html=True)
 
-render_row("<div class='sec-hdr-sell'>🪤 Top 5 Intraday Option Selling & Trap Setups (1-Lot Naked OTM)</div>", top_sell, "#FFB74D", "#FFB74D")
-render_row("<div class='sec-hdr-buy'>🚀 Top 5 Selective Option Buying Setups (Clean Breakout + 5EMA)</div>", top_buy, "#00E676", "#00E676")
+render_row("<div class='sec-hdr-sell'>🪤 Top 5 Confirmed Option Selling & Trap Setups (0.50 Cross + ST Confirmed)</div>", top_sell, "#FFB74D", "#FFB74D")
+render_row("🚀 Top 5 Selective Option Buying Setups (2-Bar Confirmed + 5EMA)", top_buy, "#00E676", "#00E676")
+
