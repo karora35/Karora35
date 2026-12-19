@@ -503,7 +503,7 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str, def
             st_arrow = "↑" if item["st_dir"] == 1 else "↓"
             curr = item.get("unit", default_curr)
             tv_sym = item.get("tv", f"NSE%3A{item['symbol']}")
-                       tv_url = f"https://tradingview.com{tv_sym}"
+            tv_url = f"https://tradingview.com{tv_sym}"
             card_border = "#FF1744" if item.get("sl_alert") else border_col
             st.markdown(f"""
             <div class="mk-card" style="border-top: 2px solid {card_border};">
