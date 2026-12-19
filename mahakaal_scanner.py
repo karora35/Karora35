@@ -62,8 +62,10 @@ FNO_UNIVERSE = sorted(list(LOW_MARGIN_FNO | {
 
 MCX_COMMODITIES = [
     {"name": "GOLD MINI",   "yf": "GC=F", "tv": "MCX%3AGOLDM1%21",      "unit": "$"},
+    {"name": "CRUDE OIL",   "yf": "CL=F", "tv": "MCX%3ACRUDEOIL1%21",   "unit": "$"},
     {"name": "NATURAL GAS", "yf": "NG=F", "tv": "MCX%3ANATURALGAS1%21", "unit": "$"}
 ]
+
 
 def get_nse_strike_step(spot: float) -> float:
     if spot < 400:
@@ -280,24 +282,24 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 
 
             sl_alert = False
             if poked_above and ltp <= rb_mid and st_dir == -1:
-                badge, pill_cls = f"🪤 {rb_tag} BULL TRAP", "pill-trap"
-                act, px_plan = "SELL OTM CE / SHORT FUT", f"Tgt: ${rb_low - rb_rng:.2f} | SL > ${rb_high:.2f}"
+                badge, pill_cls = f"🪤 {rb_tag} BULL TRAP", "pill-bear"
+                act, px_plan = "🔻 BUY ATM PE (TRAP REVERSAL)", f"Tgt: ${rb_low - rb_rng:.2f} | SL > ${rb_high:.2f}"
                 sl_lbl, sl_cls, sl_alert = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
             elif poked_below and ltp >= rb_mid and st_dir == 1:
-                badge, pill_cls = f"🪤 {rb_tag} BEAR TRAP", "pill-trap"
-                act, px_plan = "SELL OTM PE / LONG FUT", f"Tgt: ${rb_high + rb_rng:.2f} | SL < ${rb_low:.2f}"
+                badge, pill_cls = f"🪤 {rb_tag} BEAR TRAP", "pill-bull"
+                act, px_plan = "🚀 BUY ATM CE (TRAP REVERSAL)", f"Tgt: ${rb_high + rb_rng:.2f} | SL < ${rb_low:.2f}"
                 sl_lbl, sl_cls, sl_alert = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
             elif ltp > rb_high and st_dir == 1:
                 badge, pill_cls = f"🚀 {rb_tag} BREAKOUT", "pill-bull"
-                act, px_plan = "BUY ATM CE / SELL PE", f"Tgt: ${rb_high + rb_rng*2:.2f} | SL < ${rb_low:.2f}"
+                act, px_plan = "🚀 BUY ATM CE", f"Tgt: ${rb_high + rb_rng*2:.2f} | SL < ${rb_low:.2f}"
                 sl_lbl, sl_cls, sl_alert = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
             elif ltp < rb_low and st_dir == -1:
                 badge, pill_cls = f"🔻 {rb_tag} BREAKDOWN", "pill-bear"
-                act, px_plan = "BUY ATM PE / SELL CE", f"Tgt: ${rb_low - rb_rng*2:.2f} | SL > ${rb_high:.2f}"
+                act, px_plan = "🔻 BUY ATM PE", f"Tgt: ${rb_low - rb_rng*2:.2f} | SL > ${rb_high:.2f}"
                 sl_lbl, sl_cls, sl_alert = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
             else:
-                badge, pill_cls = f"🧊 {rb_tag} INSIDE RANGE", "pill-blue"
-                act, px_plan = "SELL OTM STRANGLE", f"Range: ${rb_low:.2f} – ${rb_high:.2f}"
+                badge, pill_cls = f"⏳ {rb_tag} INSIDE RANGE", "pill-blue"
+                act, px_plan = "WAIT — DO NOT BUY IN CHOP", f"Breakout > ${rb_high:.2f} / < ${rb_low:.2f}"
                 sl_lbl, sl_cls = None, None
 
             if sl_alert and sl_lbl:
@@ -524,8 +526,8 @@ new_triggers = current_keys - st.session_state.seen_alerts
 
 if new_triggers and sound_on:
     sl_items = [x for x in all_visible if x.get("sl_alert") and f"{x['symbol']}_{x['badge']}" in new_triggers]
-    new_buy_items = [x for x in top_buy if f"{x['symbol']}_{x['badge']}" in new_triggers and not x.get("sl_alert")]
-    new_sell_items = [x for x in (top_sell + mcx_items) if f"{x['symbol']}_{x['badge']}" in new_triggers and not x.get("sl_alert")]
+    new_buy_items = [x for x in top_buy + mcx_items if f"{x['symbol']}_{x['badge']}" in new_triggers and not x.get("sl_alert")]
+    new_sell_items = [x for x in (top_sell) if f"{x['symbol']}_{x['badge']}" in new_triggers and not x.get("sl_alert")]
 
     if sl_items:
         syms = ", ".join(x["symbol"] for x in sl_items)
