@@ -31,7 +31,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Filtered for ₹350+ liquid NSE F&O stocks with meaningful option premium & lower 1-lot margin
 LOW_MARGIN_FNO = {
     "AXISBANK", "SBIN", "ICICIBANK", "HINDALCO", "VEDL", "TATAMOTORS",
     "DLF", "TECHM", "WIPRO", "BPCL", "BEL", "IRCTC", "RVNL", "ITC",
@@ -156,8 +155,8 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
             rb_rng = max(0.05, round(rb_high - rb_low, 2))
             rb_pct = (rb_rng / ltp) * 100
 
-            # Skip low-priced / dead-range stocks (like JIOFIN) that yield tiny option premiums
-            if ltp < 350 or rb_pct < 0.35:
+            # Keep ₹350+ stocks with >= 0.22% Red Bar range (allows theta/trap setups while blocking penny movers)
+            if ltp < 350 or rb_pct < 0.22:
                 continue
 
             df_st = df.rename(columns={"High": "high", "Low": "low", "Close": "close"})
@@ -273,7 +272,7 @@ st.session_state.seen_alerts = current_keys
 def render_row(header_html: str, items: list, dot_col: str, border_col: str):
     st.markdown(header_html, unsafe_allow_html=True)
     if not items:
-        st.info("No confirmed setups right now — waiting for ₹350+ stocks with 0.35%+ Red Bar range.")
+        st.info("No confirmed setups right now — waiting for ₹350+ stocks with 0.22%+ Red Bar range.")
         return
     cols = st.columns(5)
     for idx in range(5):
@@ -302,4 +301,4 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str):
             """, unsafe_allow_html=True)
 
 render_row("<div class='sec-hdr-sell'>🪤 Top 5 Confirmed Option Selling & Trap Setups (0.50 Cross + ST Confirmed)</div>", top_sell, "#FFB74D", "#FFB74D")
-render_row("<div class='sec-hdr-buy'>🚀 Top 5 Selective Option Buying Setups (2-Bar Confirmed + 5EMA)</div>", top_buy, "#00E676", "#00E676")
+render_row("🚀 Top 5 Selective Option Buying Setups (2-Bar Confirmed + 5EMA)", top_buy, "#00E676", "#00E676")
