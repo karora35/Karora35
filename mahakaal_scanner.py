@@ -9,12 +9,18 @@ st.set_page_config(page_title="MAHAKAAL | NSE & MCX 1-Lot Seller Radar", layout=
 
 st.markdown("""
 <style>
-    .block-container { padding-top: 0.6rem !important; padding-bottom: 0.4rem !important; padding-left: 1.2rem !important; padding-right: 1.2rem !important; }
+    .block-container { padding-top: 0.55rem !important; padding-bottom: 0.4rem !important; padding-left: 1.2rem !important; padding-right: 1.2rem !important; }
     header[data-testid="stHeader"] { display: none; }
     .stApp { background: radial-gradient(circle at top right, #131B2E 0%, #090C12 65%); color: #E6EDF3; }
-    .sec-hdr-sell { font-size: 14px; font-weight: 800; color: #FFB74D; margin: 4px 0 6px 0; letter-spacing: 0.4px; }
-    .sec-hdr-buy  { font-size: 14px; font-weight: 800; color: #00E676; margin: 8px 0 6px 0; letter-spacing: 0.4px; }
-    .sec-hdr-mcx  { font-size: 14px; font-weight: 800; color: #38BDF8; margin: 8px 0 6px 0; letter-spacing: 0.4px; }
+    .sec-hdr-sell { font-size: 13.5px; font-weight: 800; color: #FFB74D; margin: 4px 0 6px 0; letter-spacing: 0.4px; }
+    .sec-hdr-buy  { font-size: 13.5px; font-weight: 800; color: #00E676; margin: 8px 0 6px 0; letter-spacing: 0.4px; }
+    .sec-hdr-mcx  { font-size: 13.5px; font-weight: 800; color: #38BDF8; margin: 8px 0 6px 0; letter-spacing: 0.4px; }
+    .calc-bar {
+        background: linear-gradient(90deg, #161E31 0%, #111827 100%);
+        border: 1px solid #2D3748; border-left: 4px solid #38BDF8;
+        border-radius: 8px; padding: 6px 12px; margin: 4px 0 8px 0;
+        display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+    }
     .mk-card {
         background: linear-gradient(145deg, #141926 0%, #0F131D 100%);
         border: 1px solid #232A3B; border-radius: 10px;
@@ -128,10 +134,6 @@ def calc_supertrend(df: pd.DataFrame, period: int = 14, mult: float = 2.2):
         st_val[i] = lower.iloc[i] if direction[i] == 1 else upper.iloc[i]
     return round(st_val[-1], 2), int(direction[-1])
 
-
-
-
-
 def get_session_rb(sub_df: pd.DataFrame):
     if len(sub_df) < 2:
         return None, None, -1
@@ -191,6 +193,9 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 
                 rb_tag = "MCX (30m)"
             if rb_high is None:
                 continue
+
+
+
 
             df_st = df.rename(columns={"High": "high", "Low": "low", "Close": "close"})
             st_lvl, st_dir = calc_supertrend(df_st, 14, 2.2)
@@ -307,6 +312,11 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
                 "sl_alert": False
             }
 
+
+
+
+
+
             if poked_above and ltp <= rb_high and (st_dir == -1 or is_pinned):
                 trig_time = bull_poke_bars.index[-1].strftime("%H:%M")
                 badge, pill_cls = f"🪤 {rb_tag} BULL TRAP @{trig_time}", "pill-trap"
@@ -324,12 +334,6 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
                 ext_up = (ltp - rb_high) / rb_rng
                 badge = f"🪤 {rb_tag} BEAR TRAP @{trig_time}" if ext_up <= 2.0 else f"✅ {rb_tag} TRAP RUN @{trig_time}"
                 pill_cls = "pill-trap"
-
-
-
-
-
-
                 sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
                 if sl_hit and sl_lbl:
                     badge, pill_cls = f"{sl_lbl} ({rb_low:.2f})", sl_cls
@@ -408,18 +412,47 @@ with h6:
     if st.button("🔄", use_container_width=True, help="Scan Now"):
         st.rerun()
 
-# Compact Open-Trade Pinning Bar (Always monitors your active 1-lot positions for Near SL / SL Hit)
-w1, w2 = st.columns([3.5, 1.0])
+# Compact Open-Trade Pinning + 1-Lot Discipline Calculator Row
+w1, w2, w3, w4, w5 = st.columns([2.2, 0.8, 0.8, 0.9, 0.8])
 with w1:
     pinned_trades = st.multiselect(
-        "Pin Open Trades for SL Guard",
+        "Pin Open Trades",
         options=FNO_UNIVERSE,
         default=[],
-        placeholder="📌 Pin your active 1-lot trade(s) here (e.g., SBIN, AXISBANK) for continuous Near-SL / SL-Hit voice alert...",
+        placeholder="📌 Pin active 1-lot trade(s) for SL Guard...",
         label_visibility="collapsed"
     )
 with w2:
-    sl_buffer = st.slider("SL Warning Buffer %", 0.10, 0.50, 0.20, 0.05, label_visibility="collapsed", help="Triggers ⚠️ NEAR SL when price gets within this % of Stop-Loss")
+    trade_side = st.selectbox("Side", ["SELL OPT", "BUY OPT"], index=0, label_visibility="collapsed")
+with w3:
+    lot_qty = st.number_input("Lot Qty", min_value=1, max_value=5000, value=750, step=25, label_visibility="collapsed", help="1-Lot Quantity")
+with w4:
+    entry_prem = st.number_input("Entry ₹", min_value=0.5, max_value=500.0, value=16.0, step=0.5, label_visibility="collapsed", help="Option Entry Premium (₹)")
+with w5:
+    sl_buffer = st.slider("SL %", 0.10, 0.50, 0.20, 0.05, label_visibility="collapsed", help="Near-SL Warning Buffer %")
+
+pts_be  = round(1000.0 / max(1, lot_qty), 2)
+pts_tgt = round(2500.0 / max(1, lot_qty), 2)
+pts_sl  = round(1500.0 / max(1, lot_qty), 2)
+
+if trade_side == "SELL OPT":
+    be_px  = max(0.05, round(entry_prem - pts_be, 2))
+    tgt_px = max(0.05, round(entry_prem - pts_tgt, 2))
+    sl_px  = round(entry_prem + pts_sl, 2)
+else:
+    be_px  = round(entry_prem + pts_be, 2)
+    tgt_px = round(entry_prem + pts_tgt, 2)
+    sl_px  = max(0.05, round(entry_prem - pts_sl, 2))
+
+st.markdown(f"""
+<div class="calc-bar">
+    <span>🎯 <b>1-LOT DISCIPLINE ({trade_side} | Qty {lot_qty} @ ₹{entry_prem:.2f}):</b></span>
+    <span style="color:#38BDF8;">🛡️ Move SL to Cost @ <b>₹{be_px:.2f}</b> (+₹1k)</span>
+    <span style="color:#00E676;">💰 Book ₹2,500 Goal @ <b>₹{tgt_px:.2f}</b></span>
+    <span style="color:#FF5252;">🚨 Hard Max SL @ <b>₹{sl_px:.2f}</b> (-₹1.5k)</span>
+    <span style="color:#FFB74D;">📌 Rule: <b>Max 2 Trades/Day</b></span>
+</div>
+""", unsafe_allow_html=True)
 
 if auto_refresh:
     enable_auto_refresh(60)
@@ -470,7 +503,7 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str, def
             st_arrow = "↑" if item["st_dir"] == 1 else "↓"
             curr = item.get("unit", default_curr)
             tv_sym = item.get("tv", f"NSE%3A{item['symbol']}")
-            tv_url = f"https://tradingview.com{tv_sym}"
+                       tv_url = f"https://tradingview.com{tv_sym}"
             card_border = "#FF1744" if item.get("sl_alert") else border_col
             st.markdown(f"""
             <div class="mk-card" style="border-top: 2px solid {card_border};">
@@ -492,3 +525,7 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str, def
 render_row("<div class='sec-hdr-sell'>🪤 Top 5 NSE Option Selling & Trap Setups (With Near-SL Guard)</div>", top_sell, "#FFB74D", "#FFB74D")
 render_row("<div class='sec-hdr-buy'>🚀 Top 5 NSE Selective Option Buying Setups (With Near-SL Guard)</div>", top_buy, "#00E676", "#00E676")
 render_row("<div class='sec-hdr-mcx'>🛢️ MCX Commodity Live Radar (30m Red Bar • 09:00 & 17:00 IST)</div>", mcx_items, "#38BDF8", "#38BDF8", "$")
+
+
+
+
