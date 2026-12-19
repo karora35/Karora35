@@ -28,6 +28,8 @@ st.markdown("""
     .pill-bear { background: rgba(255,82,82,0.14); color: #FF5252; padding: 1px 6px; border-radius: 5px; font-weight: 700; font-size: 10px; }
     .pill-trap { background: rgba(255,183,77,0.16); color: #FFB74D; padding: 1px 6px; border-radius: 5px; font-weight: 700; font-size: 10px; }
     .pill-blue { background: rgba(41,182,246,0.15); color: #29B6F6; padding: 1px 6px; border-radius: 5px; font-weight: 700; font-size: 10px; }
+    .pill-sl-warn { background: rgba(255,152,0,0.25); color: #FFA726; padding: 1px 6px; border-radius: 5px; font-weight: 800; font-size: 10px; border: 1px solid #FFA726; }
+    .pill-sl-hit  { background: rgba(255,23,68,0.28); color: #FF1744; padding: 1px 6px; border-radius: 5px; font-weight: 800; font-size: 10px; border: 1px solid #FF1744; }
     .track-bar { width: 100%; height: 4px; background: #1E2536; border-radius: 3px; position: relative; margin: 6px 0 4px 0; }
 </style>
 """, unsafe_allow_html=True)
@@ -50,21 +52,27 @@ FNO_UNIVERSE = sorted(list(LOW_MARGIN_FNO | {
     "HAVELLS", "VOLTAS", "BLUESTARCO", "SIEMENS", "ABB", "CUMMINSIND", "BHARATFORG"
 }))
 
-# MCX Commodity Benchmarks (30m Red Bar, 09:00 & 17:00 IST sessions, direct MCX TradingView links)
 MCX_COMMODITIES = [
     {"name": "GOLD MINI",   "yf": "GC=F", "tv": "MCX%3AGOLDM1%21",      "unit": "$"},
     {"name": "NATURAL GAS", "yf": "NG=F", "tv": "MCX%3ANATURALGAS1%21", "unit": "$"}
 ]
 
-def play_browser_chime():
-    components.html("""
+def play_voice_alert(spoken_text: str, is_sl_alarm: bool = False):
+    """Plays chime + speaks alert ('Stop Loss Alert', 'Option Sell Alert', 'Buy Alert') in browser."""
+    safe_msg = spoken_text.replace('"', '').replace("'", "")
+    tones_js = (
+        "playTone(920, 0.0, 0.12); playTone(680, 0.14, 0.12); playTone(480, 0.28, 0.18);"
+        if is_sl_alarm else
+        "playTone(660, 0.0, 0.14); playTone(880, 0.15, 0.18);"
+    )
+    components.html(f"""
     <script>
-    try {
+    try {{
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const playTone = (freq, start, dur) => {
+        const playTone = (freq, start, dur) => {{
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
-            osc.type = 'sine';
+            osc.type = {'"sawtooth"' if is_sl_alarm else '"sine"'};
             osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
             gain.gain.setValueAtTime(0.18, ctx.currentTime + start);
             gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + dur);
@@ -72,10 +80,18 @@ def play_browser_chime():
             gain.connect(ctx.destination);
             osc.start(ctx.currentTime + start);
             osc.stop(ctx.currentTime + start + dur);
-        };
-        playTone(660, 0.0, 0.16);
-        playTone(880, 0.17, 0.24);
-    } catch (e) {}
+        }};
+        {tones_js}
+
+        if ('speechSynthesis' in window) {{
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance("{safe_msg}");
+            utter.rate = 1.05;
+            utter.pitch = {1.15 if is_sl_alarm else 1.0};
+            utter.volume = 1.0;
+            setTimeout(() => window.speechSynthesis.speak(utter), 350);
+        }}
+    }} catch (e) {{}}
     </script>
     """, height=0, width=0)
 
@@ -114,6 +130,8 @@ def calc_supertrend(df: pd.DataFrame, period: int = 14, mult: float = 2.2):
 
 
 
+
+
 def get_session_rb(sub_df: pd.DataFrame):
     if len(sub_df) < 2:
         return None, None, -1
@@ -122,15 +140,28 @@ def get_session_rb(sub_df: pd.DataFrame):
             return round(float(sub_df["High"].iloc[i]), 2), round(float(sub_df["Low"].iloc[i]), 2), i
     return None, None, -1
 
-def scan_mcx_commodities(session_mode: str = "Auto (Full Day)"):
-    yf_syms = [c["yf"] for c in MCX_COMMODITIES]
-    raw = yf.download(yf_syms, period="5d", interval="30m", group_by="ticker", progress=False, threads=True)
-    mcx_cards = []
+def evaluate_sl_status(ltp: float, sl_price: float, side: str, buffer_pct: float = 0.20):
+    if side == "UPPER_SL":
+        if ltp >= sl_price:
+            return "🚨 SL HIT — EXIT", "pill-sl-hit", True
+        elif ((sl_price - ltp) / ltp * 100) <= buffer_pct:
+            return "⚠️ NEAR SL", "pill-sl-warn", True
+    elif side == "LOWER_SL":
+        if ltp <= sl_price:
+            return "🚨 SL HIT — EXIT", "pill-sl-hit", True
+        elif ((ltp - sl_price) / ltp * 100) <= buffer_pct:
+            return "⚠️ NEAR SL", "pill-sl-warn", True
+    return None, None, False
 
+def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 0.20):
+    mcx_cards = []
     for comm in MCX_COMMODITIES:
         try:
-            df = raw[comm["yf"]].dropna().copy()
-            if df.empty:
+            df = yf.download(comm["yf"], period="5d", interval="30m", progress=False)
+            if isinstance(df.columns, pd.MultiIndex):
+                df.columns = df.columns.get_level_values(0)
+            df = df.dropna().copy()
+            if len(df) < 10:
                 continue
             if df.index.tz is None:
                 df.index = df.index.tz_localize("UTC").dt.tz_convert("Asia/Kolkata")
@@ -138,14 +169,11 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)"):
                 df.index = df.index.tz_convert("Asia/Kolkata")
 
             unique_dates = sorted(list(set(df.index.date)))
-            if len(unique_dates) < 2:
-                continue
-            prev_close = float(df[df.index.date == unique_dates[-2]]["Close"].iloc[-1])
+            prev_close = float(df[df.index.date == unique_dates[-2]]["Close"].iloc[-1]) if len(unique_dates) >= 2 else float(df["Open"].iloc[0])
             day_df = df[(df.index.date == unique_dates[-1]) & (df.index.time >= dtime(9, 0))]
-            if len(day_df) < 3:
-                continue
+            if len(day_df) < 2:
+                day_df = df.tail(16)
 
-            # MCX 30m Sessions: S1 (09:00-16:59) & S2 (17:00-23:30)
             s1_df = day_df[day_df.index.time < dtime(17, 0)]
             s2_df = day_df[day_df.index.time >= dtime(17, 0)]
             s1_h, s1_l, s1_idx = get_session_rb(s1_df)
@@ -156,6 +184,11 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)"):
             active_df = s2_df if use_s2 else s1_df
             rb_high, rb_low, rb_idx = (s2_h, s2_l, s2_idx) if use_s2 else (s1_h, s1_l, s1_idx)
             rb_tag = "S2 (30m)" if use_s2 else "S1 (30m)"
+
+            if rb_high is None:
+                rb_high, rb_low, rb_idx = get_session_rb(day_df)
+                active_df = day_df
+                rb_tag = "MCX (30m)"
             if rb_high is None:
                 continue
 
@@ -174,31 +207,42 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)"):
             day_rng = max(0.01, float(day_df["High"].max() - day_df["Low"].min()))
             pos_pct = min(94, max(4, int(((ltp - float(day_df["Low"].min())) / day_rng) * 100)))
 
+            sl_alert = False
             if poked_above and ltp <= rb_mid and st_dir == -1:
-                badge, pill_cls, act = f"🪤 {rb_tag} BULL TRAP", "pill-trap", "SELL CE / SHORT FUT"
+                badge, pill_cls, act = f"🪤 {rb_tag} BULL TRAP", "pill-trap", f"SELL CE | SL > {rb_high:.2f}"
+                sl_lbl, sl_cls, sl_alert = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
             elif poked_below and ltp >= rb_mid and st_dir == 1:
-                badge, pill_cls, act = f"🪤 {rb_tag} BEAR TRAP", "pill-trap", "SELL PE / LONG FUT"
+                badge, pill_cls, act = f"🪤 {rb_tag} BEAR TRAP", "pill-trap", f"SELL PE | SL < {rb_low:.2f}"
+                sl_lbl, sl_cls, sl_alert = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
             elif ltp > rb_high and st_dir == 1:
-                badge, pill_cls, act = f"🚀 {rb_tag} BREAKOUT", "pill-bull", "BUY CE / SELL PE"
+                badge, pill_cls, act = f"🚀 {rb_tag} BREAKOUT", "pill-bull", f"BUY CE | SL < {rb_low:.2f}"
+                sl_lbl, sl_cls, sl_alert = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
             elif ltp < rb_low and st_dir == -1:
-                badge, pill_cls, act = f"🔻 {rb_tag} BREAKDOWN", "pill-bear", "BUY PE / SELL CE"
+                badge, pill_cls, act = f"🔻 {rb_tag} BREAKDOWN", "pill-bear", f"BUY PE | SL > {rb_high:.2f}"
+                sl_lbl, sl_cls, sl_alert = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
             else:
-                badge, pill_cls, act = f"🧊 {rb_tag} INSIDE RANGE", "pill-blue", "SELL STRANGLE / WAIT"
+                badge, pill_cls, act = f"🧊 {rb_tag} INSIDE RANGE", "pill-blue", f"STRANGLE | {rb_low:.2f}–{rb_high:.2f}"
+                sl_lbl, sl_cls = None, None
+
+            if sl_alert and sl_lbl:
+                badge, pill_cls = sl_lbl, sl_cls
 
             mcx_cards.append({
                 "symbol": comm["name"], "tv": comm["tv"], "unit": comm["unit"],
                 "ltp": ltp, "pct": pct_chg, "rb_high": rb_high, "rb_low": rb_low,
                 "rb_tag": rb_tag, "st": round(st_lvl, 2), "st_dir": st_dir,
-                "ema5": ema5, "pos": pos_pct, "badge": badge, "pill_cls": pill_cls, "action": act
+                "ema5": ema5, "pos": pos_pct, "badge": badge, "pill_cls": pill_cls,
+                "action": act, "sl_alert": sl_alert
             })
         except Exception:
             continue
     return mcx_cards
 
-def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
+def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_buf: float = 0.20, active_watchlist: list = None):
     tickers = [f"{s}.NS" for s in symbols]
     raw = yf.download(tickers, period="5d", interval="5m", group_by="ticker", progress=False, threads=True)
     sell_traps, buy_breakouts = [], []
+    active_watchlist = active_watchlist or []
 
     for sym in symbols:
         try:
@@ -234,8 +278,9 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
             ltp = round(float(day_df["Close"].iloc[-1]), 2)
             rb_rng = max(0.05, round(rb_high - rb_low, 2))
             rb_pct = (rb_rng / ltp) * 100
+            is_pinned = sym in active_watchlist
 
-            if ltp < 350 or rb_pct < 0.22:
+            if not is_pinned and (ltp < 350 or rb_pct < 0.22):
                 continue
 
             df_st = df.rename(columns={"High": "high", "Low": "low", "Close": "close"})
@@ -245,7 +290,6 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
             rb_mid = round(rb_low + (rb_rng * 0.5), 2)
 
             post_rb = active_df.iloc[rb_idx + 1:] if rb_idx + 1 < len(active_df) else active_df.iloc[-1:]
-
             bull_poke_bars = post_rb[post_rb["High"] > rb_high]
             bear_poke_bars = post_rb[post_rb["Low"] < rb_low]
             poked_above = not bull_poke_bars.empty
@@ -259,58 +303,90 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
             base_card = {
                 "symbol": sym, "ltp": ltp, "pct": pct_chg,
                 "rb_high": rb_high, "rb_low": rb_low, "rb_tag": rb_tag,
-                "st": round(st_lvl, 2), "st_dir": st_dir, "ema5": ema5, "pos": pos_pct
+                "st": round(st_lvl, 2), "st_dir": st_dir, "ema5": ema5, "pos": pos_pct,
+                "sl_alert": False
             }
 
-            if poked_above and ltp <= rb_mid and st_dir == -1:
+            if poked_above and ltp <= rb_high and (st_dir == -1 or is_pinned):
                 trig_time = bull_poke_bars.index[-1].strftime("%H:%M")
+                badge, pill_cls = f"🪤 {rb_tag} BULL TRAP @{trig_time}", "pill-trap"
+                sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
+                if sl_hit and sl_lbl:
+                    badge, pill_cls = f"{sl_lbl} ({rb_high:.2f})", sl_cls
                 base_card.update({
-                    "badge": f"🪤 {rb_tag} BULL TRAP @{trig_time}", "pill_cls": "pill-trap",
-                    "action": f"SELL CE > ₹{safe_ce:.1f} | SL > {rb_high:.2f}", "score": 3
+                    "badge": badge, "pill_cls": pill_cls,
+                    "action": f"SELL CE > ₹{safe_ce:.1f} | SL > {rb_high:.2f}",
+                    "score": 4 if sl_hit else 3, "sl_alert": sl_hit
                 })
                 sell_traps.append(base_card)
-            elif poked_below and ltp >= rb_mid and st_dir == 1:
+            elif poked_below and ltp >= rb_low and (st_dir == 1 or is_pinned):
                 trig_time = bear_poke_bars.index[-1].strftime("%H:%M")
                 ext_up = (ltp - rb_high) / rb_rng
-                tag_lbl = f"🪤 {rb_tag} BEAR TRAP @{trig_time}" if ext_up <= 2.0 else f"✅ {rb_tag} TRAP RUN @{trig_time}"
+                badge = f"🪤 {rb_tag} BEAR TRAP @{trig_time}" if ext_up <= 2.0 else f"✅ {rb_tag} TRAP RUN @{trig_time}"
+                pill_cls = "pill-trap"
+
+
+
+
+
+
+                sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
+                if sl_hit and sl_lbl:
+                    badge, pill_cls = f"{sl_lbl} ({rb_low:.2f})", sl_cls
                 base_card.update({
-                    "badge": tag_lbl, "pill_cls": "pill-trap",
+                    "badge": badge, "pill_cls": pill_cls,
                     "action": f"SELL PE < ₹{safe_pe:.1f} | SL < {rb_low:.2f}",
-                    "score": 3 if ext_up <= 2.0 else 2
+                    "score": 4 if sl_hit else (3 if ext_up <= 2.0 else 2), "sl_alert": sl_hit
                 })
                 sell_traps.append(base_card)
-            elif rb_low <= ltp <= rb_high and len(post_rb) >= 4:
+            elif rb_low <= ltp <= rb_high and (len(post_rb) >= 4 or is_pinned):
                 trig_time = post_rb.index[-1].strftime("%H:%M")
+                badge, pill_cls = f"🧊 {rb_tag} THETA @{trig_time}", "pill-blue"
+                up_lbl, up_cls, up_hit = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
+                dn_lbl, dn_cls, dn_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
+                sl_hit = up_hit or dn_hit
+                if up_hit and up_lbl:
+                    badge, pill_cls = f"{up_lbl} ({rb_high:.2f})", up_cls
+                elif dn_hit and dn_lbl:
+                    badge, pill_cls = f"{dn_lbl} ({rb_low:.2f})", dn_cls
                 base_card.update({
-                    "badge": f"🧊 {rb_tag} THETA @{trig_time}", "pill_cls": "pill-blue",
-                    "action": f"CE > {safe_ce:.1f} / PE < {safe_pe:.1f}", "score": 2
+                    "badge": badge, "pill_cls": pill_cls,
+                    "action": f"CE > {safe_ce:.1f} / PE < {safe_pe:.1f}",
+                    "score": 4 if sl_hit else 2, "sl_alert": sl_hit
                 })
                 sell_traps.append(base_card)
-            elif ltp > rb_high and st_dir == 1 and len(bull_poke_bars) >= 2:
+            elif ltp > rb_high and (st_dir == 1 or is_pinned) and len(bull_poke_bars) >= 2:
                 ext = round((ltp - rb_high) / rb_rng, 2)
-                if ext <= 1.6:
+                if ext <= 1.6 or is_pinned:
                     trig_time = bull_poke_bars.index[1].strftime("%H:%M")
                     near_ema = (abs(ltp - ema5) / ltp * 100) <= 0.35
+                    badge, pill_cls = f"🚀 BUY CE @{trig_time}", "pill-bull"
+                    sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
+                    if sl_hit and sl_lbl:
+                        badge, pill_cls = f"{sl_lbl} ({rb_low:.2f})", sl_cls
                     base_card.update({
-                        "badge": f"🚀 BUY CE @{trig_time}", "pill_cls": "pill-bull",
-                        "action": f"TGT: ₹{safe_ce:.1f} | SL: {rb_low:.2f}", "score": 2 if near_ema else 1
+                        "badge": badge, "pill_cls": pill_cls,
+                        "action": f"TGT: ₹{safe_ce:.1f} | SL: {rb_low:.2f}",
+                        "score": 4 if sl_hit else (2 if near_ema else 1), "sl_alert": sl_hit
                     })
                     buy_breakouts.append(base_card)
-            elif ltp < rb_low and st_dir == -1 and len(bear_poke_bars) >= 2:
+            elif ltp < rb_low and (st_dir == -1 or is_pinned) and len(bear_poke_bars) >= 2:
                 ext = round((rb_low - ltp) / rb_rng, 2)
-                if ext <= 1.6:
+                if ext <= 1.6 or is_pinned:
                     trig_time = bear_poke_bars.index[1].strftime("%H:%M")
                     near_ema = (abs(ltp - ema5) / ltp * 100) <= 0.35
+                    badge, pill_cls = f"🔻 BUY PE @{trig_time}", "pill-bear"
+                    sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
+                    if sl_hit and sl_lbl:
+                        badge, pill_cls = f"{sl_lbl} ({rb_high:.2f})", sl_cls
                     base_card.update({
-                        "badge": f"🔻 BUY PE @{trig_time}", "pill_cls": "pill-bear",
-                        "action": f"TGT: ₹{safe_pe:.1f} | SL: {rb_high:.2f}", "score": 2 if near_ema else 1
+                        "badge": badge, "pill_cls": pill_cls,
+                        "action": f"TGT: ₹{safe_pe:.1f} | SL: {rb_high:.2f}",
+                        "score": 4 if sl_hit else (2 if near_ema else 1), "sl_alert": sl_hit
                     })
                     buy_breakouts.append(base_card)
         except Exception:
             continue
-
-
-
 
     sell_traps.sort(key=lambda x: (x["score"], abs(x["pct"])), reverse=True)
     buy_breakouts.sort(key=lambda x: (x["score"], abs(x["pct"])), reverse=True)
@@ -327,26 +403,56 @@ with h3:
 with h4:
     auto_refresh = st.checkbox("⏱️ 60s Auto", value=False)
 with h5:
-    sound_on = st.checkbox("🔔 Sound", value=True)
+    sound_on = st.checkbox("🗣️ Voice Alert", value=True)
 with h6:
     if st.button("🔄", use_container_width=True, help="Scan Now"):
         st.rerun()
 
+# Compact Open-Trade Pinning Bar (Always monitors your active 1-lot positions for Near SL / SL Hit)
+w1, w2 = st.columns([3.5, 1.0])
+with w1:
+    pinned_trades = st.multiselect(
+        "Pin Open Trades for SL Guard",
+        options=FNO_UNIVERSE,
+        default=[],
+        placeholder="📌 Pin your active 1-lot trade(s) here (e.g., SBIN, AXISBANK) for continuous Near-SL / SL-Hit voice alert...",
+        label_visibility="collapsed"
+    )
+with w2:
+    sl_buffer = st.slider("SL Warning Buffer %", 0.10, 0.50, 0.20, 0.05, label_visibility="collapsed", help="Triggers ⚠️ NEAR SL when price gets within this % of Stop-Loss")
+
 if auto_refresh:
     enable_auto_refresh(60)
 
-target_pool = sorted(list(LOW_MARGIN_FNO)) if low_margin_only else FNO_UNIVERSE
-with st.spinner("Scanning NSE & MCX setups..."):
-    top_sell, top_buy = scan_option_setups(target_pool, session_mode=sess_mode)
-    mcx_items = scan_mcx_commodities(session_mode=sess_mode)
+base_pool = sorted(list(LOW_MARGIN_FNO)) if low_margin_only else FNO_UNIVERSE
+target_pool = sorted(list(set(base_pool) | set(pinned_trades)))
+
+with st.spinner("Scanning NSE, MCX & Open Trade SLs..."):
+    top_sell, top_buy = scan_option_setups(target_pool, session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=pinned_trades)
+    mcx_items = scan_mcx_commodities(session_mode=sess_mode, sl_buf=sl_buffer)
 
 if "seen_alerts" not in st.session_state:
     st.session_state.seen_alerts = set()
 
-current_keys = {f"{x['symbol']}_{x['badge']}" for x in (top_sell + top_buy + mcx_items)}
+all_visible = top_sell + top_buy + mcx_items
+current_keys = {f"{x['symbol']}_{x['badge']}" for x in all_visible}
 new_triggers = current_keys - st.session_state.seen_alerts
+
 if new_triggers and sound_on:
-    play_browser_chime()
+    sl_items = [x for x in all_visible if x.get("sl_alert") and f"{x['symbol']}_{x['badge']}" in new_triggers]
+    new_buy_items = [x for x in top_buy if f"{x['symbol']}_{x['badge']}" in new_triggers and not x.get("sl_alert")]
+    new_sell_items = [x for x in (top_sell + mcx_items) if f"{x['symbol']}_{x['badge']}" in new_triggers and not x.get("sl_alert")]
+
+    if sl_items:
+        syms = ", ".join(x["symbol"] for x in sl_items)
+        play_voice_alert(f"Stop Loss Alert on {syms}. Check exit immediately.", is_sl_alarm=True)
+    elif new_buy_items:
+        syms = ", ".join(x["symbol"] for x in new_buy_items)
+        play_voice_alert(f"Buy Alert on {syms}", is_sl_alarm=False)
+    elif new_sell_items:
+        syms = ", ".join(x["symbol"] for x in new_sell_items)
+        play_voice_alert(f"Option Sell Alert on {syms}", is_sl_alarm=False)
+
 st.session_state.seen_alerts = current_keys
 
 def render_row(header_html: str, items: list, dot_col: str, border_col: str, default_curr: str = "₹"):
@@ -365,8 +471,9 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str, def
             curr = item.get("unit", default_curr)
             tv_sym = item.get("tv", f"NSE%3A{item['symbol']}")
             tv_url = f"https://tradingview.com{tv_sym}"
+            card_border = "#FF1744" if item.get("sl_alert") else border_col
             st.markdown(f"""
-            <div class="mk-card" style="border-top: 2px solid {border_col};">
+            <div class="mk-card" style="border-top: 2px solid {card_border};">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <a href="{tv_url}" target="_blank" style="text-decoration:none;"><span class="mk-sym">{item['symbol']} ↗</span></a>
                     <span class="{pct_cls}">{item['pct']:+.2f}%</span>
@@ -382,6 +489,6 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str, def
             </div>
             """, unsafe_allow_html=True)
 
-render_row("<div class='sec-hdr-sell'>🪤 Top 5 NSE Option Selling & Trap Setups (0.50 Cross + ST Confirmed)</div>", top_sell, "#FFB74D", "#FFB74D")
-render_row("<div class='sec-hdr-buy'>🚀 Top 5 NSE Selective Option Buying Setups (2-Bar Confirmed + 5EMA)</div>", top_buy, "#00E676", "#00E676")
+render_row("<div class='sec-hdr-sell'>🪤 Top 5 NSE Option Selling & Trap Setups (With Near-SL Guard)</div>", top_sell, "#FFB74D", "#FFB74D")
+render_row("<div class='sec-hdr-buy'>🚀 Top 5 NSE Selective Option Buying Setups (With Near-SL Guard)</div>", top_buy, "#00E676", "#00E676")
 render_row("<div class='sec-hdr-mcx'>🛢️ MCX Commodity Live Radar (30m Red Bar • 09:00 & 17:00 IST)</div>", mcx_items, "#38BDF8", "#38BDF8", "$")
