@@ -21,53 +21,20 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-FALLBACK_FNO = [
+FNO_UNIVERSE = [
     "RELIANCE", "TCS", "INFY", "HDFCBANK", "ICICIBANK", "SBIN", "AXISBANK", "KOTAKBANK",
-    "BAJFINANCE", "LT", "SUNPHARMA", "CIPLA", "TATAMOTORS", "M&M", "MARUTI", "ASIANPAINT",
-    "TITAN", "ULTRACEMCO", "WIPRO", "HCLTECH", "TECHM", "ADANIENT", "ADANIPORTS", "HINDALCO",
-    "TATASTEEL", "JSWSTEEL", "NTPC", "POWERGRID", "ONGC", "COALINDIA", "BPCL", "BHARTIARTL",
-    "DLF", "BANKBARODA", "PNB", "CANBK", "AUBANK", "BANDHANBNK", "FEDERALBNK", "IDFCFIRSTB",
-    "BSE", "CUB", "DIXON", "TRENT", "BEL", "HAL", "BHEL", "VEDL", "INDIGO", "ZOMATO"
+    "BAJFINANCE", "BAJAJFINSV", "LT", "SUNPHARMA", "CIPLA", "DRREDDY", "DIVISLAB", "LUPIN",
+    "TATAMOTORS", "M&M", "MARUTI", "BAJAJ-AUTO", "EICHERMOT", "HEROMOTOCO", "TVSMOTOR",
+    "ASIANPAINT", "TITAN", "ULTRACEMCO", "GRASIM", "AMBUJACEM", "WIPRO", "HCLTECH", "TECHM",
+    "LTIM", "PERSISTENT", "COFORGE", "ADANIENT", "ADANIPORTS", "HINDALCO", "TATASTEEL",
+    "JSWSTEEL", "VEDL", "NMDC", "NATIONALUM", "NTPC", "POWERGRID", "ONGC", "COALINDIA",
+    "BPCL", "IOC", "GAIL", "BHARTIARTL", "DLF", "GODREJPROP", "OBEROIRLTY", "LODHA",
+    "BANKBARODA", "PNB", "CANBK", "AUBANK", "BANDHANBNK", "FEDERALBNK", "IDFCFIRSTB",
+    "INDUSINDBK", "RBLBANK", "BSE", "CDSL", "MCX", "ANGELONE", "CUB", "DIXON", "TRENT",
+    "BEL", "HAL", "BHEL", "MAZDOCK", "INDIGO", "ZOMATO", "POLICYBZR", "PAYTM", "JIOFIN",
+    "CHOLAFIN", "SHRIRAMFIN", "MUTHOOTFIN", "PFC", "RECLTD", "IRCTC", "RVNL", "POLYCAB",
+    "HAVELLS", "VOLTAS", "BLUESTARCO", "SIEMENS", "ABB", "CUMMINSIND", "BHARATFORG"
 ]
-
-def get_dynamic_fno_movers(top_n: int = 5):
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Accept": "application/json",
-        "Referer": "https://nseindia.com"
-    }
-    try:
-        sess = requests.Session()
-        sess.get("https://nseindia.com", headers=headers, timeout=5)
-        resp = sess.get("https://nseindia.com", headers=headers, timeout=6)
-        data = resp.json().get("data", [])
-        rows = [
-            {"symbol": d["symbol"], "pct": float(d["pChange"]), "ltp": float(d["lastPrice"])}
-            for d in data if d.get("symbol") and d.get("symbol") != "NIFTY 50"
-        ]
-        if len(rows) >= top_n * 2:
-            df_fno = pd.DataFrame(rows).sort_values("pct", ascending=False)
-            gainers = df_fno.head(top_n)["symbol"].tolist()
-            losers = df_fno.tail(top_n).sort_values("pct", ascending=True)["symbol"].tolist()
-            return gainers, losers, "LIVE NSE F&O FEED"
-    except Exception:
-        pass
-
-    tickers = [f"{s}.NS" for s in FALLBACK_FNO]
-    raw = yf.download(tickers, period="2d", interval="1d", group_by="ticker", progress=False, threads=True)
-    snap = []
-    for s in FALLBACK_FNO:
-        try:
-            d = raw[f"{s}.NS"].dropna()
-            if len(d) >= 2:
-                pct = ((float(d["Close"].iloc[-1]) - float(d["Close"].iloc[-2])) / float(d["Close"].iloc[-2])) * 100
-                snap.append({"symbol": s, "pct": pct})
-        except Exception:
-            continue
-    df_fb = pd.DataFrame(snap).sort_values("pct", ascending=False)
-    gainers = df_fb.head(top_n)["symbol"].tolist()
-    losers = df_fb.tail(top_n).sort_values("pct", ascending=True)["symbol"].tolist()
-    return gainers, losers, "YAHOO F&O SNAPSHOT"
 
 def calc_supertrend(df: pd.DataFrame, period: int = 14, mult: float = 2.2):
     hl2 = (df['high'] + df['low']) / 2.0
@@ -92,14 +59,14 @@ def calc_supertrend(df: pd.DataFrame, period: int = 14, mult: float = 2.2):
     return round(st_val[-1], 2), int(direction[-1])
 
 
-
-def scan_selected_symbols(symbols: list, atr_len: int = 14, atr_mult: float = 2.2):
+def scan_all_fno(symbols: list, atr_len: int = 14, atr_mult: float = 2.2):
     tickers = [f"{s}.NS" for s in symbols]
     raw = yf.download(tickers, period="5d", interval="5m", group_by="ticker", progress=False, threads=True)
-    out = {}
+    all_items = []
+
     for sym in symbols:
         try:
-            df = raw[f"{sym}.NS"].dropna().copy() if len(tickers) > 1 else raw.dropna().copy()
+            df = raw[f"{sym}.NS"].dropna().copy()
             if df.empty:
                 continue
             if df.index.tz is None:
@@ -107,11 +74,18 @@ def scan_selected_symbols(symbols: list, atr_len: int = 14, atr_mult: float = 2.
             else:
                 df.index = df.index.tz_convert("Asia/Kolkata")
 
-            latest_date = df.index[-1].date()
+            unique_dates = sorted(list(set(df.index.date)))
+            if len(unique_dates) < 2:
+                continue
+            latest_date = unique_dates[-1]
+            prev_date = unique_dates[-2]
+
+            prev_close = float(df[df.index.date == prev_date]["Close"].iloc[-1])
             day_df = df[(df.index.date == latest_date) & (df.index.time >= dtime(9, 15))]
             if len(day_df) < 3:
                 continue
 
+            # Skip 1st 5m candle (Ex Theory), lock first red candle
             rb_high, rb_low = None, None
             for i in range(1, len(day_df)):
                 if float(day_df["Close"].iloc[i]) < float(day_df["Open"].iloc[i]):
@@ -126,8 +100,7 @@ def scan_selected_symbols(symbols: list, atr_len: int = 14, atr_mult: float = 2.
             ema5 = float(day_df["Close"].ewm(span=5, adjust=False).mean().iloc[-1])
 
             ltp = float(day_df["Close"].iloc[-1])
-            day_open = float(day_df["Open"].iloc[0])
-            pct_chg = round(((ltp - day_open) / day_open) * 100, 2)
+            pct_chg = round(((ltp - prev_close) / prev_close) * 100, 2)
 
             rb_rng = max(0.05, rb_high - rb_low)
             if ltp > rb_high:
@@ -144,47 +117,47 @@ def scan_selected_symbols(symbols: list, atr_len: int = 14, atr_mult: float = 2.
             day_rng = max(0.01, float(day_df["High"].max() - day_df["Low"].min()))
             pos_pct = min(96, max(4, int(((ltp - float(day_df["Low"].min())) / day_rng) * 100)))
 
-            out[sym] = {
+            all_items.append({
                 "symbol": sym, "ltp": round(ltp, 2), "pct": pct_chg,
                 "rb_high": round(rb_high, 2), "rb_low": round(rb_low, 2),
                 "bucket": bucket, "ext": ext_mult, "st": st_lvl, "st_dir": st_dir,
                 "st_aligned": st_aligned, "ema5": round(ema5, 2), "pos": pos_pct
-            }
+            })
         except Exception:
             continue
-    return out
+    return all_items
 
 st.title("⚡ MAHAKAAL | Dynamic F&O Top Momentum & Red Bar Scanner")
 c1, c2, c3, c4 = st.columns([1, 1.2, 1.3, 1])
 with c1:
     top_n = st.selectbox("Top Movers / Side", [5, 8, 10], index=0)
 with c2:
-    max_ext = st.slider("Max RB Extension (x)", 1.0, 4.0, 2.5, 0.5)
+    max_ext = st.slider("Max RB Extension (x)", 1.0, 6.0, 4.0, 0.5)
 with c3:
     only_aligned = st.checkbox("Confirmed RB Breakout + ST Only", value=False)
 with c4:
     if st.button("🔄 Refresh Live Scan", use_container_width=True):
         st.rerun()
 
-with st.spinner("Scanning 200+ F&O stocks for Top Momentum Movers..."):
-    gainers, losers, feed_src = get_dynamic_fno_movers(top_n=top_n)
-    all_targets = list(dict.fromkeys(gainers + losers))
-    metrics = scan_selected_symbols(all_targets)
+with st.spinner("Scanning F&O stocks for Top Momentum Movers..."):
+    scanned = scan_all_fno(FNO_UNIVERSE)
 
-st.caption(f"Feed: **{feed_src}** • Keeps gap-up/down runners as long as move beyond `5m` Red Bar is `<= {max_ext}x`.")
+# Filter first, then pick Top N Gainers & Losers so both columns always populate cleanly
+filtered = [
+    x for x in scanned
+    if x["ext"] <= max_ext and (not only_aligned or x["st_aligned"])
+]
+gainers = sorted([x for x in filtered if x["pct"] > 0], key=lambda k: k["pct"], reverse=True)[:top_n]
+losers  = sorted([x for x in filtered if x["pct"] < 0], key=lambda k: k["pct"])[:top_n]
 
-def render_momentum_column(title: str, sym_list: list, accent_col: str):
+st.caption(f"Scanned **{len(scanned)}** active F&O stocks • Showing Top {top_n} Gainers & Losers within `{max_ext}x` of their `5m` Red Bar.")
+
+def render_momentum_column(title: str, items: list, accent_col: str):
     st.subheader(title)
-    shown = 0
-    for sym in sym_list:
-        item = metrics.get(sym)
-        if not item:
-            continue
-        if item["ext"] > max_ext:
-            continue
-        if only_aligned and not item["st_aligned"]:
-            continue
-        shown += 1
+    if not items:
+        st.info("No stocks currently match your active filter threshold.")
+        return
+    for item in items:
         badge_cls = "badge-bull" if item["pct"] >= 0 else "badge-bear"
         rb_badge = "badge-bull" if item["bucket"] == "ABOVE RB" else ("badge-bear" if item["bucket"] == "BELOW RB" else "badge-mid")
         st_txt = f"ST {item['st']} {'↑' if item['st_dir']==1 else '↓'}"
@@ -207,8 +180,6 @@ def render_momentum_column(title: str, sym_list: list, accent_col: str):
             </div>
         </div>
         """, unsafe_allow_html=True)
-    if shown == 0:
-        st.info("No stocks currently match your active filter threshold.")
 
 left_col, right_col = st.columns(2)
 with left_col:
