@@ -237,21 +237,29 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 
             if len(day_df) < 2:
                 day_df = df.tail(16)
 
-            s1_df = day_df[day_df.index.time < dtime(17, 0)]
-            s2_df = day_df[day_df.index.time >= dtime(17, 0)]
+            # MCX 3-Session Split: S1 Asia (09:00), S2 Europe (13:30), S3 US/COMEX (17:00)
+            s1_df = day_df[day_df.index.time < dtime(13, 30)]
+            s2_df = day_df[(day_df.index.time >= dtime(13, 30)) & (day_df.index.time < dtime(17, 0))]
+            s3_df = day_df[day_df.index.time >= dtime(17, 0)]
+
             s1_h, s1_l, s1_idx = get_session_rb(s1_df)
             s2_h, s2_l, s2_idx = get_session_rb(s2_df)
+            s3_h, s3_l, s3_idx = get_session_rb(s3_df)
 
-            use_s2 = (session_mode == "Session 2 (Afternoon)" and s2_h is not None) or \
-                     (session_mode == "Auto (Full Day)" and s2_h is not None)
-            active_df = s2_df if use_s2 else s1_df
-            rb_high, rb_low, rb_idx = (s2_h, s2_l, s2_idx) if use_s2 else (s1_h, s1_l, s1_idx)
-            rb_tag = "S2 (30m)" if use_s2 else "S1 (30m)"
-
-            if rb_high is None:
+            if session_mode == "Session 1 (Morning)" and s1_h is not None:
+                active_df, rb_high, rb_low, rb_idx, rb_tag = s1_df, s1_h, s1_l, s1_idx, "S1 Asia"
+            elif session_mode == "Session 2 (Afternoon)" and s2_h is not None:
+                active_df, rb_high, rb_low, rb_idx, rb_tag = s2_df, s2_h, s2_l, s2_idx, "S2 Europe"
+            elif s3_h is not None:
+                active_df, rb_high, rb_low, rb_idx, rb_tag = s3_df, s3_h, s3_l, s3_idx, "S3 US"
+            elif s2_h is not None:
+                active_df, rb_high, rb_low, rb_idx, rb_tag = s2_df, s2_h, s2_l, s2_idx, "S2 Europe"
+            elif s1_h is not None:
+                active_df, rb_high, rb_low, rb_idx, rb_tag = s1_df, s1_h, s1_l, s1_idx, "S1 Asia"
+            else:
                 rb_high, rb_low, rb_idx = get_session_rb(day_df)
-                active_df = day_df
-                rb_tag = "MCX (30m)"
+                active_df, rb_tag = day_df, "MCX (30m)"
+
             if rb_high is None:
                 continue
 
