@@ -31,11 +31,11 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+# Filtered for ₹350+ liquid NSE F&O stocks with meaningful option premium & lower 1-lot margin
 LOW_MARGIN_FNO = {
-    "BANKBARODA", "PNB", "CANBK", "IDFCFIRSTB", "FEDERALBNK", "BANDHANBNK", "CUB",
-    "NATIONALUM", "VEDL", "TATASTEEL", "NMDC", "HINDALCO", "ONGC", "NTPC", "POWERGRID",
-    "COALINDIA", "BPCL", "IOC", "GAIL", "BEL", "BHEL", "ASHOKLEY", "TATAMOTORS",
-    "SBIN", "ICICIBANK", "AXISBANK", "ITC", "WIPRO", "TECHM", "DLF", "ZOMATO", "JIOFIN", "RVNL", "IRCTC"
+    "AXISBANK", "SBIN", "ICICIBANK", "HINDALCO", "VEDL", "TATAMOTORS",
+    "DLF", "TECHM", "WIPRO", "BPCL", "BEL", "IRCTC", "RVNL", "ITC",
+    "NTPC", "POWERGRID", "COALINDIA", "NATIONALUM", "BANKBARODA", "CANBK"
 }
 
 FNO_UNIVERSE = sorted(list(LOW_MARGIN_FNO | {
@@ -44,10 +44,10 @@ FNO_UNIVERSE = sorted(list(LOW_MARGIN_FNO | {
     "BAJAJ-AUTO", "EICHERMOT", "HEROMOTOCO", "TVSMOTOR", "ASIANPAINT", "TITAN",
     "ULTRACEMCO", "GRASIM", "AMBUJACEM", "HCLTECH", "LTIM", "PERSISTENT", "COFORGE",
     "ADANIENT", "ADANIPORTS", "JSWSTEEL", "BHARTIARTL", "GODREJPROP", "OBEROIRLTY",
-    "LODHA", "AUBANK", "INDUSINDBK", "RBLBANK", "BSE", "CDSL", "MCX", "ANGELONE",
-    "DIXON", "TRENT", "HAL", "MAZDOCK", "INDIGO", "POLICYBZR", "PAYTM", "CHOLAFIN",
-    "SHRIRAMFIN", "MUTHOOTFIN", "PFC", "RECLTD", "POLYCAB", "HAVELLS", "VOLTAS",
-    "BLUESTARCO", "SIEMENS", "ABB", "CUMMINSIND", "BHARATFORG"
+    "LODHA", "AUBANK", "INDUSINDBK", "BSE", "CDSL", "MCX", "ANGELONE",
+    "DIXON", "TRENT", "HAL", "MAZDOCK", "INDIGO", "POLICYBZR", "PAYTM",
+    "CHOLAFIN", "SHRIRAMFIN", "MUTHOOTFIN", "PFC", "RECLTD", "POLYCAB",
+    "HAVELLS", "VOLTAS", "BLUESTARCO", "SIEMENS", "ABB", "CUMMINSIND", "BHARATFORG"
 }))
 
 def play_browser_chime():
@@ -152,18 +152,22 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
             if rb_high is None:
                 continue
 
+            ltp = round(float(day_df["Close"].iloc[-1]), 2)
+            rb_rng = max(0.05, round(rb_high - rb_low, 2))
+            rb_pct = (rb_rng / ltp) * 100
+
+            # Skip low-priced / dead-range stocks (like JIOFIN) that yield tiny option premiums
+            if ltp < 350 or rb_pct < 0.35:
+                continue
+
             df_st = df.rename(columns={"High": "high", "Low": "low", "Close": "close"})
             st_lvl, st_dir = calc_supertrend(df_st, 14, 2.2)
             ema5 = round(float(day_df["Close"].ewm(span=5, adjust=False).mean().iloc[-1]), 2)
-
-            ltp = round(float(day_df["Close"].iloc[-1]), 2)
             pct_chg = round(((ltp - prev_close) / prev_close) * 100, 2)
-            rb_rng = max(0.05, round(rb_high - rb_low, 2))
             rb_mid = round(rb_low + (rb_rng * 0.5), 2)
 
             post_rb = active_df.iloc[rb_idx + 1:] if rb_idx + 1 < len(active_df) else active_df.iloc[-1:]
 
-            # Find exact timestamp when poke & trap/breakout occurred
             bull_poke_bars = post_rb[post_rb["High"] > rb_high]
             bear_poke_bars = post_rb[post_rb["Low"] < rb_low]
             poked_above = not bull_poke_bars.empty
@@ -181,7 +185,6 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
             }
 
             # 1. FAKEOUT-FILTERED OPTION SELLING & TRAP SETUPS
-            # Requires: poked above RB High AND closed back below 0.50 Midpoint with Bearish ST
             if poked_above and ltp <= rb_mid and st_dir == -1:
                 trig_time = bull_poke_bars.index[-1].strftime("%H:%M")
                 base_card.update({
@@ -189,7 +192,6 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
                     "action": f"SELL CE > ₹{safe_ce:.1f} | SL > {rb_high:.2f}", "score": 3
                 })
                 sell_traps.append(base_card)
-            # Requires: poked below RB Low AND closed back above 0.50 Midpoint with Bullish ST
             elif poked_below and ltp >= rb_mid and st_dir == 1:
                 trig_time = bear_poke_bars.index[-1].strftime("%H:%M")
                 ext_up = (ltp - rb_high) / rb_rng
@@ -208,7 +210,7 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
                 })
                 sell_traps.append(base_card)
 
-            # 2. SELECTIVE OPTION BUYING (Requires at least 2 bars outside RB to filter 1-bar fakeouts)
+            # 2. SELECTIVE OPTION BUYING SETUPS
             elif ltp > rb_high and st_dir == 1 and len(bull_poke_bars) >= 2:
                 ext = round((ltp - rb_high) / rb_rng, 2)
                 if ext <= 1.6:
@@ -236,7 +238,7 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)"):
     buy_breakouts.sort(key=lambda x: (x["score"], abs(x["pct"])), reverse=True)
     return sell_traps[:5], buy_breakouts[:5]
 
-# --- TOP CONTROL BAR WITH 60s AUTO-REFRESH ---
+# --- TOP CONTROL BAR ---
 h1, h2, h3, h4, h5, h6 = st.columns([1.9, 1.1, 1.0, 0.9, 0.9, 0.5])
 with h1:
     st.markdown("<div style='font-size:16.5px; font-weight:800; color:#F8FAFC; padding-top:4px;'>⚡ MAHAKAAL | 1-Lot Seller Radar</div>", unsafe_allow_html=True)
@@ -271,7 +273,7 @@ st.session_state.seen_alerts = current_keys
 def render_row(header_html: str, items: list, dot_col: str, border_col: str):
     st.markdown(header_html, unsafe_allow_html=True)
     if not items:
-        st.info("No confirmed setups right now — waiting for 0.50 midpoint + Supertrend confirmation.")
+        st.info("No confirmed setups right now — waiting for ₹350+ stocks with 0.35%+ Red Bar range.")
         return
     cols = st.columns(5)
     for idx in range(5):
@@ -300,5 +302,4 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str):
             """, unsafe_allow_html=True)
 
 render_row("<div class='sec-hdr-sell'>🪤 Top 5 Confirmed Option Selling & Trap Setups (0.50 Cross + ST Confirmed)</div>", top_sell, "#FFB74D", "#FFB74D")
-render_row("🚀 Top 5 Selective Option Buying Setups (2-Bar Confirmed + 5EMA)", top_buy, "#00E676", "#00E676")
-
+render_row("<div class='sec-hdr-buy'>🚀 Top 5 Selective Option Buying Setups (2-Bar Confirmed + 5EMA)</div>", top_buy, "#00E676", "#00E676")
