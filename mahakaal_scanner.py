@@ -447,7 +447,7 @@ else:
 st.markdown(f"""
 <div class="calc-bar">
     <span>🎯 <b>1-LOT DISCIPLINE ({trade_side} | Qty {lot_qty} @ ₹{entry_prem:.2f}):</b></span>
-    <span style="color:#38BDF8;">🛡️ Move SL to Cost @ <b>₹{be_px:.2f}</b> (+₹1k)</span>
+    <span style="color:#38BDF8;">🛡️ When @ <b>₹{be_px:.2f}</b> (+₹1k) → Set SL @ <b>₹{entry_prem:.2f}</b></span>
     <span style="color:#00E676;">💰 Book ₹2,500 Goal @ <b>₹{tgt_px:.2f}</b></span>
     <span style="color:#FF5252;">🚨 Hard Max SL @ <b>₹{sl_px:.2f}</b> (-₹1.5k)</span>
     <span style="color:#FFB74D;">📌 Rule: <b>Max 2 Trades/Day</b></span>
