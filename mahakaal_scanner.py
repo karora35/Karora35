@@ -93,6 +93,8 @@ def bs_option_price(spot: float, strike: float, opt_type: str, iv: float, days_t
         px = strike * math.exp(-r * t) * (1.0 - nd2) - spot * (1.0 - nd1)
     return max(0.50, round(px, 2))
 
+
+
 def build_option_plan(spot: float, rb_high: float, rb_low: float, rb_rng: float, trade_action: str, ann_iv: float):
     step = get_nse_strike_step(spot)
     now = datetime.now()
@@ -145,8 +147,6 @@ def build_option_plan(spot: float, rb_high: float, rb_low: float, rb_rng: float,
         px_plan = f"Total Credit: ~₹{ce_px + pe_px:.1f} | Exit if RB breaks"
         return lbl, px_plan
 
-
-
 def play_voice_alert(spoken_text: str, is_sl_alarm: bool = False):
     safe_msg = spoken_text.replace('"', '').replace("'", "")
     pitch_val = 1.15 if is_sl_alarm else 1.0
@@ -196,6 +196,7 @@ def calc_supertrend(df: pd.DataFrame, period: int = 14, mult: float = 2.2):
             if direction[i] == -1 and upper[i] > upper[i - 1]:
                 upper[i] = upper[i - 1]
         st_val[i] = lower[i] if direction[i] == 1 else upper[i]
+
     ann_iv = float((atr.iloc[-1] / close[-1]) * math.sqrt(75 * 252))
     return round(float(st_val[-1]), 2), int(direction[-1]), ann_iv
 
@@ -220,6 +221,8 @@ def evaluate_sl_status(ltp: float, sl_price: float, side: str, buffer_pct: float
             return "⚠️ NEAR SL", "pill-sl-warn", True
     return None, None, False
 
+
+
 def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 0.20):
     mcx_cards = []
     for comm in MCX_COMMODITIES:
@@ -232,7 +235,6 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 
                 continue
             if df.index.tz is None:
                 df.index = df.index.tz_localize("UTC").tz_convert("Asia/Kolkata")
-
             else:
                 df.index = df.index.tz_convert("Asia/Kolkata")
 
@@ -330,16 +332,13 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
             if df.empty:
                 continue
             if df.index.tz is None:
-                df.index = df.index.tz_localize("UTC").dt.tz_convert("Asia/Kolkata")
+                df.index = df.index.tz_localize("UTC").tz_convert("Asia/Kolkata")
             else:
                 df.index = df.index.tz_convert("Asia/Kolkata")
 
             unique_dates = sorted(list(set(df.index.date)))
             if len(unique_dates) < 2:
                 continue
-
-
-
             prev_close = float(df[df.index.date == unique_dates[-2]]["Close"].iloc[-1])
             day_df = df[(df.index.date == unique_dates[-1]) & (df.index.time >= dtime(9, 15))]
             if len(day_df) < 4:
@@ -404,6 +403,9 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
 
             elif poked_below and ltp > rb_low and (is_pinned or (st_dir == 1 and ltp > ema5 and dist_to_low_pct >= min_safe_cushion)):
                 trig_time = bear_poke_bars.index[-1].strftime("%H:%M")
+
+
+
                 ext_up = (ltp - rb_high) / rb_rng
                 badge = f"🪤 {rb_tag} BEAR TRAP @{trig_time}" if ext_up <= 2.0 else f"✅ {rb_tag} TRAP RUN @{trig_time}"
                 pill_cls = "pill-trap"
@@ -595,3 +597,6 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str, def
 render_row("<div class='sec-hdr-sell'>🪤 Top 5 NSE Option Selling & Trap Setups (Exact Strike + Option Target/SL)</div>", top_sell, "#FFB74D", "#FFB74D")
 render_row("<div class='sec-hdr-buy'>🚀 Top 5 NSE Selective Option Buying Setups (Exact Strike + Option Target/SL)</div>", top_buy, "#00E676", "#00E676")
 render_row("<div class='sec-hdr-mcx'>🛢️ MCX Commodity Live Radar (30m Red Bar • 09:00 & 17:00 IST)</div>", mcx_items, "#38BDF8", "#38BDF8", "$")
+
+
+
