@@ -244,9 +244,9 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 
 
 
 
-def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_buf: float = 0.20, active_watchlist: list = None, replay_today: bool = False):
+def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_buf: float = 0.20, active_watchlist: list = None, replay_today: bool = False, custom_list: list = None):
     raw = yf.download([f"{s}.NS" for s in symbols], period="5d", interval="5m", group_by="ticker", progress=False, threads=True)
-    sell_traps, buy_breakouts, active_watchlist, now_ist = [], [], active_watchlist or [], datetime.now(IST)
+    sell_traps, buy_breakouts, active_watchlist, custom_list, now_ist = [], [], active_watchlist or [], custom_list or [], datetime.now(IST)
 
     for sym in symbols:
         try:
@@ -268,9 +268,10 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
             if rb_high is None: continue
 
             ltp, last_ts = round(float(day_df["Close"].iloc[-1]), 2), day_df.index[-1]
-            rb_rng, is_pinned = max(0.05, round(rb_high - rb_low, 2)), sym in active_watchlist
+            rb_rng, is_pinned, is_custom = max(0.05, round(rb_high - rb_low, 2)), sym in active_watchlist, sym in custom_list
             rb_mid = round(rb_low + (rb_rng * 0.5), 2)
-            if not is_pinned and (ltp < 100 or (rb_rng / ltp) * 100 < 0.45): continue
+            base_score = 10 if is_pinned else (8 if is_custom else 3)
+            if not is_pinned and not is_custom and (ltp < 100 or (rb_rng / ltp) * 100 < 0.45): continue
 
             st_lvl, st_dir, ann_iv, st_dir_series = calc_supertrend(df.rename(columns={"High": "high", "Low": "low", "Close": "close"}), 14, 2.2)
             ema5_series = day_df["Close"].ewm(span=5, adjust=False).mean()
@@ -282,7 +283,7 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
             card = {"symbol": sym, "ltp": ltp, "pct": pct_chg, "rb_high": rb_high, "rb_low": rb_low, "rb_tag": rb_tag, "st": round(st_lvl, 2), "st_dir": st_dir, "ema5": ema5, "pos": pos_pct, "sl_alert": False}
 
             if replay_today:
-                poked_up, poked_dn = False, False
+                poked_up, poked_dn, matched_replay = False, False, False
                 for ts, row in post_rb.iterrows():
                     c_px, h_px, l_px, c_ema5, c_st = float(row["Close"]), float(row["High"]), float(row["Low"]), float(ema5_series.loc[ts]), int(st_dir_series.loc[ts])
                     if h_px > rb_high: poked_up = True
@@ -292,33 +293,37 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
                         hit_sl, hit_tgt = not after_bars[after_bars["High"] >= rb_high].empty, not after_bars[after_bars["Low"] <= (rb_low - rb_rng)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "SELL_CE", ann_iv)
-                        card.update({"badge": f"🪤 {rb_tag} BULL TRAP @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-trap", "action": act, "px_plan": px_plan, "score": 3})
-                        sell_traps.append(card); break
+                        card.update({"badge": f"🪤 {rb_tag} BULL TRAP @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-trap", "action": act, "px_plan": px_plan, "score": base_score})
+                        sell_traps.append(card); matched_replay = True; break
                     elif ts.time() >= dtime(10, 0) and poked_dn and c_px >= rb_mid and c_px > c_ema5 and c_st == 1 and ((c_px - rb_low) / c_px * 100) >= cushion:
                         hit_sl, hit_tgt = not after_bars[after_bars["Low"] <= rb_low].empty, not after_bars[after_bars["High"] >= (rb_high + rb_rng)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "SELL_PE", ann_iv)
-                        card.update({"badge": f"🪤 {rb_tag} BEAR TRAP @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-trap", "action": act, "px_plan": px_plan, "score": 3})
-                        sell_traps.append(card); break
+                        card.update({"badge": f"🪤 {rb_tag} BEAR TRAP @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-trap", "action": act, "px_plan": px_plan, "score": base_score})
+                        sell_traps.append(card); matched_replay = True; break
                     elif c_px > rb_high and c_px > c_ema5 and c_st == 1 and ((c_px - rb_low) / c_px * 100) >= cushion:
                         hit_sl, hit_tgt = not after_bars[after_bars["Low"] <= rb_low].empty, not after_bars[after_bars["High"] >= (rb_high + rb_rng * 2)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "BUY_CE", ann_iv)
-                        card.update({"badge": f"🚀 {rb_tag} BUY CE @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-bull", "action": act, "px_plan": px_plan, "score": 3})
-                        buy_breakouts.append(card); break
+                        card.update({"badge": f"🚀 {rb_tag} BUY CE @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-bull", "action": act, "px_plan": px_plan, "score": base_score})
+                        buy_breakouts.append(card); matched_replay = True; break
                     elif c_px < rb_low and c_px < c_ema5 and c_st == -1 and ((rb_high - c_px) / c_px * 100) >= cushion:
                         hit_sl, hit_tgt = not after_bars[after_bars["High"] >= rb_high].empty, not after_bars[after_bars["Low"] <= (rb_low - rb_rng * 2)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "BUY_PE", ann_iv)
-                        card.update({"badge": f"🔻 {rb_tag} BUY PE @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-bear", "action": act, "px_plan": px_plan, "score": 3})
-                        buy_breakouts.append(card); break
+                        card.update({"badge": f"🔻 {rb_tag} BUY PE @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-bear", "action": act, "px_plan": px_plan, "score": base_score})
+                        buy_breakouts.append(card); matched_replay = True; break
+                if not matched_replay and is_custom:
+                    card.update({"badge": f"⏳ {rb_tag} NO TRIGGER TODAY", "pill_cls": "pill-blue", "action": "DID NOT CLEAR CRITERIA", "px_plan": f"RB: {rb_low:.2f}–{rb_high:.2f} | ST {'↑' if st_dir==1 else '↓'}", "score": base_score})
+                    buy_breakouts.append(card)
                 continue
 
 
 
 
 
-            bull_poke_bars, bear_poke_bars = post_rb[post_rb["High"] > rb_high], post_rb[post_rb["Low"] < rb_low]
+
+                       bull_poke_bars, bear_poke_bars = post_rb[post_rb["High"] > rb_high], post_rb[post_rb["Low"] < rb_low]
             dist_high, dist_low = ((rb_high - ltp) / ltp) * 100, ((ltp - rb_low) / ltp) * 100
 
             if not bull_poke_bars.empty and ltp <= rb_mid and (is_pinned or (now_ist.time() >= dtime(10, 0) and st_dir == -1 and ltp < ema5 and dist_high >= cushion)):
@@ -326,46 +331,46 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
                 conf_bars = after_poke[after_poke["Close"] <= rb_mid]
                 trig_ts = conf_bars.index[0] if not conf_bars.empty else bull_poke_bars.index[-1]
                 age_m = max(0, int((now_ist - trig_ts).total_seconds() // 60))
-                if not is_pinned and age_m > 20: continue
+                if not is_pinned and not is_custom and age_m > 20: continue
                 badge, pill_cls = f"{'📌 ' if is_pinned else '🪤 '}{rb_tag} BULL TRAP @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-trap"
                 act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "SELL_CE", ann_iv)
                 sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
                 if is_pinned and sl_hit and sl_lbl: badge, pill_cls = f"{sl_lbl} ({rb_high:.2f})", sl_cls
-                card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": 10 if is_pinned else 3, "sl_alert": (is_pinned and sl_hit)})
+                card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": base_score, "sl_alert": (is_pinned and sl_hit)})
                 sell_traps.append(card)
             elif not bear_poke_bars.empty and ltp >= rb_mid and (is_pinned or (now_ist.time() >= dtime(10, 0) and st_dir == 1 and ltp > ema5 and dist_low >= cushion)):
                 after_poke = post_rb[post_rb.index >= bear_poke_bars.index[-1]]
                 conf_bars = after_poke[after_poke["Close"] >= rb_mid]
                 trig_ts = conf_bars.index[0] if not conf_bars.empty else bear_poke_bars.index[-1]
                 age_m = max(0, int((now_ist - trig_ts).total_seconds() // 60))
-                if not is_pinned and age_m > 20: continue
+                if not is_pinned and not is_custom and age_m > 20: continue
                 badge, pill_cls = f"{'📌 ' if is_pinned else '🪤 '}{rb_tag} BEAR TRAP @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-trap"
                 act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "SELL_PE", ann_iv)
                 sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
                 if is_pinned and sl_hit and sl_lbl: badge, pill_cls = f"{sl_lbl} ({rb_low:.2f})", sl_cls
-                card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": 10 if is_pinned else 3, "sl_alert": (is_pinned and sl_hit)})
+                card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": base_score, "sl_alert": (is_pinned and sl_hit)})
                 sell_traps.append(card)
             elif ltp > rb_high and (is_pinned or (st_dir == 1 and ltp > ema5 and dist_low >= cushion)) and len(bull_poke_bars) >= 2:
                 trig_ts = bull_poke_bars.index[1]
                 age_m = max(0, int((now_ist - trig_ts).total_seconds() // 60))
-                if not is_pinned and age_m > 20: continue
-                if round((ltp - rb_high) / rb_rng, 2) <= 1.6 or is_pinned:
+                if not is_pinned and not is_custom and age_m > 20: continue
+                if round((ltp - rb_high) / rb_rng, 2) <= 1.6 or is_pinned or is_custom:
                     badge, pill_cls = f"{'📌 ' if is_pinned else '🚀 '}BUY CE @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-bull"
                     act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "BUY_CE", ann_iv)
                     sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
                     if is_pinned and sl_hit and sl_lbl: badge, pill_cls = f"{sl_lbl} ({rb_low:.2f})", sl_cls
-                    card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": 10 if is_pinned else 3, "sl_alert": (is_pinned and sl_hit)})
+                    card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": base_score, "sl_alert": (is_pinned and sl_hit)})
                     buy_breakouts.append(card)
             elif ltp < rb_low and (is_pinned or (st_dir == -1 and ltp < ema5 and dist_high >= cushion)) and len(bear_poke_bars) >= 2:
                 trig_ts = bear_poke_bars.index[1]
                 age_m = max(0, int((now_ist - trig_ts).total_seconds() // 60))
-                if not is_pinned and age_m > 20: continue
-                if round((rb_low - ltp) / rb_rng, 2) <= 1.6 or is_pinned:
+                if not is_pinned and not is_custom and age_m > 20: continue
+                if round((rb_low - ltp) / rb_rng, 2) <= 1.6 or is_pinned or is_custom:
                     badge, pill_cls = f"{'📌 ' if is_pinned else '🔻 '}BUY PE @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-bear"
                     act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "BUY_PE", ann_iv)
                     sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
                     if is_pinned and sl_hit and sl_lbl: badge, pill_cls = f"{sl_lbl} ({rb_high:.2f})", sl_cls
-                    card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": 10 if is_pinned else 3, "sl_alert": (is_pinned and sl_hit)})
+                    card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": base_score, "sl_alert": (is_pinned and sl_hit)})
                     buy_breakouts.append(card)
             elif is_pinned or (now_ist.time() >= dtime(10, 0) and rb_low < ltp < rb_high and len(post_rb) >= 4 and dist_high >= cushion and dist_low >= cushion and max(0, int((now_ist - last_ts).total_seconds() // 60)) <= 20):
                 badge, pill_cls = f"{'📌 PINNED — ' if is_pinned else '🧊 '}{rb_tag} THETA @{last_ts.strftime('%H:%M')}", "pill-blue"
@@ -375,12 +380,16 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
                 sl_hit = up_hit or dn_hit
                 if is_pinned and up_hit and up_lbl: badge, pill_cls = f"{up_lbl} ({rb_high:.2f})", up_cls
                 elif is_pinned and dn_hit and dn_lbl: badge, pill_cls = f"{dn_lbl} ({rb_low:.2f})", dn_cls
-                card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": 10 if is_pinned else 2, "sl_alert": (is_pinned and sl_hit)})
+                card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": base_score, "sl_alert": (is_pinned and sl_hit)})
                 sell_traps.append(card)
+            elif is_custom:
+                card.update({"badge": f"⏳ {rb_tag} WAITING FOR CRITERIA", "pill_cls": "pill-blue", "action": "INSIDE RANGE / NO ALIGNMENT", "px_plan": f"Breakout > {rb_high:.2f} / < {rb_low:.2f}", "score": base_score})
+                buy_breakouts.append(card)
         except Exception: continue
     sell_traps.sort(key=lambda x: (x["score"], abs(x["pct"])), reverse=True)
     buy_breakouts.sort(key=lambda x: (x["score"], abs(x["pct"])), reverse=True)
     return sell_traps[:5], buy_breakouts[:5]
+
 
 
 
@@ -428,11 +437,11 @@ nse_pinned = [s for s in pinned_trades if s not in {"GOLD MINI", "CRUDE OIL", "N
 target_pool = sorted(list((LOW_MARGIN_FNO if low_margin_only else set(FNO_UNIVERSE)) | set(mover_syms) | set(custom_movers) | set(nse_pinned)))
 
 with st.spinner("Scanning NSE (Core + Auto & Custom Daily Movers), MCX & Calculating Option Strikes..."):
-    top_sell, top_buy = scan_option_setups(target_pool, session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=nse_pinned, replay_today=replay_today)
+    top_sell, top_buy = scan_option_setups(target_pool, session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=nse_pinned, replay_today=replay_today, custom_list=custom_movers)
     mcx_items = scan_mcx_commodities(session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=pinned_trades)
 
 if "seen_alerts" not in st.session_state: st.session_state.seen_alerts = set()
-actionable = [x for x in (top_sell + top_buy + mcx_items) if "INSIDE RANGE" not in x["badge"] and "STALE" not in x["badge"]]
+actionable = [x for x in (top_sell + top_buy + mcx_items) if "INSIDE RANGE" not in x["badge"] and "STALE" not in x["badge"] and "WAITING" not in x["badge"] and "NO TRIGGER" not in x["badge"]]
 current_keys = {f"{x['symbol']}_{x['badge'].split('(')[0].strip()}" for x in actionable}
 new_triggers = current_keys - st.session_state.seen_alerts
 if new_triggers and sound_on and not replay_today:
