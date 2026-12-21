@@ -390,7 +390,24 @@ st.markdown(f"<div class='calc-bar'><span>🎯 <b>1-LOT DISCIPLINE ({trade_side}
 if auto_refresh: enable_auto_refresh(60)
 
 nse_pinned = [s for s in pinned_trades if s in FNO_UNIVERSE]
-target_pool = sorted(list((LOW_MARGIN_FNO if low_margin_only else set(FNO_UNIVERSE)) | set(nse_pinned)))
+gainers_5, losers_5 = get_live_fno_movers()
+dynamic_movers = [x["sym"] for x in (gainers_5 + losers_5)]
+
+if gainers_5 or losers_5:
+    g_txt = " • ".join(f"{x['sym']} ({x['pct']:+.2f}%)" for x in gainers_5) or "None"
+    l_txt = " • ".join(f"{x['sym']} ({x['pct']:+.2f}%)" for x in losers_5) or "None"
+    st.markdown(
+        f"<div style='font-size:11px; background:#0F172A; border:1px solid #1E293B; border-radius:6px; padding:4px 10px; margin-bottom:6px; display:flex; justify-content:space-between;'>"
+        f"<span style='color:#00E676;'>🔥 <b>F&O Top Gainers:</b> {g_txt}</span>"
+        f"<span style='color:#FF5252;'>❄️ <b>F&O Top Losers:</b> {l_txt}</span>"
+        f"</div>",
+        unsafe_allow_html=True
+    )
+
+nse_pinned = [s for s in pinned_trades if s in FNO_UNIVERSE or s in dynamic_movers]
+base_set = LOW_MARGIN_FNO if low_margin_only else set(FNO_UNIVERSE)
+target_pool = sorted(list(base_set | set(dynamic_movers) | set(nse_pinned)))
+
 with st.spinner("Scanning NSE, MCX & Calculating Option Strikes..."):
     top_sell, top_buy = scan_option_setups(target_pool, session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=nse_pinned)
     mcx_items = scan_mcx_commodities(session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=pinned_trades)
