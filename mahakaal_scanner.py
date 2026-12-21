@@ -36,19 +36,18 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-LOW_MARGIN_FNO = {"AXISBANK", "SBIN", "ICICIBANK", "HINDALCO", "VEDL", "TATAMOTORS", "DLF", "TECHM", "WIPRO", "BPCL", "BEL", "IRCTC", "RVNL", "ITC", "NTPC", "POWERGRID", "COALINDIA", "NATIONALUM", "BANKBARODA", "CANBK"}
-FNO_UNIVERSE = sorted(list(LOW_MARGIN_FNO | {"RELIANCE", "TCS", "INFY", "HDFCBANK", "KOTAKBANK", "BAJFINANCE", "BAJAJFINSV", "LT", "SUNPHARMA", "CIPLA", "DRREDDY", "DIVISLAB", "LUPIN", "M&M", "MARUTI", "BAJAJ-AUTO", "EICHERMOT", "HEROMOTOCO", "TVSMOTOR", "ASIANPAINT", "TITAN", "ULTRACEMCO", "GRASIM", "AMBUJACEM", "HCLTECH", "LTIM", "PERSISTENT", "COFORGE", "ADANIENT", "ADANIPORTS", "JSWSTEEL", "BHARTIARTL", "GODREJPROP", "OBEROIRLTY", "LODHA", "AUBANK", "INDUSINDBK", "BSE", "CDSL", "MCX", "ANGELONE", "DIXON", "TRENT", "HAL", "MAZDOCK", "INDIGO", "POLICYBZR", "PAYTM", "CHOLAFIN", "SHRIRAMFIN", "MUTHOOTFIN", "PFC", "RECLTD", "POLYCAB", "HAVELLS", "VOLTAS", "BLUESTARCO", "SIEMENS", "ABB", "CUMMINSIND", "BHARATFORG"}))
-FULL_FNO_EXTRA = ["AARTIIND", "ABCAPITAL", "ABFRL", "ACC", "ALKEM", "ALOKINDS", "AMARAJABAT", "APOLLOHOSP", "APOLLOTYRE", "ASHOKLEY", "ASTRAL", "ATUL", "AUROPHARMA", "BALKRISIND", "BALRAMCHIN", "BANDHANBNK", "BATAINDIA", "BERGEPAINT", "BHARATFORG", "BHEL", "BIOCON", "BOSCHLTD", "BRITANNIA", "CANFINHOME", "CHAMBLFERT", "CHOLAFIN", "COLPAL", "CONCOR", "COROMANDEL", "CROMPTON", "CUB", "DABUR", "DALBHARAT", "DEEPAKNTR", "DELHIVERY", "DIVISLAB", "DIXON", "DLF", "DRREDDY", "ESCORTS", "EXIDEIND", "FEDERALBNK", "GAIL", "GLENMARK", "GMRINFRA", "GNFC", "GODREJCP", "GRANULES", "GUJGASLTD", "HAL", "HDFCAMC", "HDFCLIFE", "HINDCOPPER", "HINDPETRO", "HINDUNILVR", "HONAUT", "ICICIGI", "ICICIPRULI", "IDEA", "IDFCFIRSTB", "IEX", "IGL", "INDHOTEL", "INDIACEM", "INDIAMART", "INDUSTOWER", "INTELLECT", "IOC", "IPCALAB", "IRCTC", "JINDALSTEL", "JKCEMENT", "JUBLFOOD", "KALYANKJIL", "KEI", "KPITTECH", "L&TFH", "LALPATHLAB", "LAURUSLABS", "LICHSGFIN", "LICI", "LTTS", "M&MFIN", "MANAPPURAM", "MARICO", "MAXHEALTH", "METROPOLIS", "MFSL", "MGL", "MOTHERSON", "MPHASIS", "MRF", "NAUKRI", "NAVINFLUOR", "NESTLEIND", "NMDC", "OBEROIRLTY", "OFSS", "ONGC", "PAGEIND", "PEL", "PETRONET", "PIDILITIND", "PIIND", "PNB", "POLYCAB", "POONAWALLA", "PVRINOX", "RAMCOCEM", "RBLBANK", "SAIL", "SBICARD", "SBILIFE", "SHREECEM", "SJVN", "SONACOMS", "SRF", "STARHEALTH", "SUPREMEIND", "SYNGENE", "TATACHEM", "TATACOMM", "TATACONSUM", "TATAELXSI", "TATAPOWER", "TATASTEEL", "TORNTPHARM", "TORNTPOWER", "TRENT", "UBL", "UNIONBANK", "UNITDSPR", "UPL", "VBL", "YESBANK", "ZEEL", "ZOMATO", "ZYDUSLIFE"]
+LOW_MARGIN_FNO = {"AXISBANK", "SBIN", "ICICIBANK", "HINDALCO", "VEDL", "TATAMOTORS", "DLF", "TECHM", "WIPRO", "BPCL", "BEL", "IRCTC", "RVNL", "ITC", "NTPC", "POWERGRID", "COALINDIA", "NATIONALUM", "BANKBARODA", "CANBK", "UNIONBANK", "BANKINDIA", "PNB", "SAIL", "IDFCFIRSTB"}
+FNO_UNIVERSE = sorted(list(LOW_MARGIN_FNO | {"RELIANCE", "TCS", "INFY", "HDFCBANK", "KOTAKBANK", "BAJFINANCE", "BAJAJFINSV", "LT", "SUNPHARMA", "CIPLA", "DRREDDY", "DIVISLAB", "LUPIN", "M&M", "MARUTI", "BAJAJ-AUTO", "EICHERMOT", "HEROMOTOCO", "TVSMOTOR", "ASIANPAINT", "TITAN", "ULTRACEMCO", "GRASIM", "AMBUJACEM", "HCLTECH", "LTIM", "PERSISTENT", "COFORGE", "ADANIENT", "ADANIPORTS", "JSWSTEEL", "BHARTIARTL", "GODREJPROP", "OBEROIRLTY", "LODHA", "AUBANK", "INDUSINDBK", "BSE", "CDSL", "MCX", "ANGELONE", "DIXON", "TRENT", "HAL", "MAZDOCK", "INDIGO", "POLICYBZR", "PAYTM", "CHOLAFIN", "SHRIRAMFIN", "MUTHOOTFIN", "PFC", "RECLTD", "POLYCAB", "HAVELLS", "VOLTAS", "BLUESTARCO", "SIEMENS", "ABB", "CUMMINSIND", "BHARATFORG", "IIFL", "INDIANB"}))
+FULL_FNO_EXTRA = ["AARTIIND", "ABCAPITAL", "ABFRL", "ACC", "ALKEM", "ALOKINDS", "AMARAJABAT", "APOLLOHOSP", "APOLLOTYRE", "ASHOKLEY", "ASTRAL", "ATUL", "AUROPHARMA", "BALKRISIND", "BALRAMCHIN", "BANDHANBNK", "BANKINDIA", "BATAINDIA", "BERGEPAINT", "BHARATFORG", "BHEL", "BIOCON", "BOSCHLTD", "BRITANNIA", "CAMS", "CANFINHOME", "CHAMBLFERT", "CHOLAFIN", "COLPAL", "CONCOR", "COROMANDEL", "CROMPTON", "CUB", "DABUR", "DALBHARAT", "DEEPAKNTR", "DELHIVERY", "DIVISLAB", "DIXON", "DLF", "DRREDDY", "ESCORTS", "EXIDEIND", "FEDERALBNK", "GAIL", "GLENMARK", "GMRINFRA", "GNFC", "GODREJCP", "GRANULES", "GUJGASLTD", "HAL", "HDFCAMC", "HDFCLIFE", "HINDCOPPER", "HINDPETRO", "HINDUNILVR", "HONAUT", "HUDCO", "ICICIGI", "ICICIPRULI", "IDEA", "IDFCFIRSTB", "IEX", "IGL", "IIFL", "INDHOTEL", "INDIACEM", "INDIAMART", "INDIANB", "INDUSTOWER", "INTELLECT", "IOC", "IPCALAB", "IRCTC", "IRFC", "JINDALSTEL", "JKCEMENT", "JUBLFOOD", "KALYANKJIL", "KEI", "KFINTECH", "KPITTECH", "L&TFH", "LALPATHLAB", "LAURUSLABS", "LICHSGFIN", "LICI", "LTTS", "M&MFIN", "MANAPPURAM", "MARICO", "MAXHEALTH", "METROPOLIS", "MFSL", "MGL", "MOTHERSON", "MPHASIS", "MRF", "NAUKRI", "NAVINFLUOR", "NBCC", "NESTLEIND", "NHPC", "NMDC", "NYKAA", "OBEROIRLTY", "OFSS", "ONGC", "PAGEIND", "PATANJALI", "PEL", "PETRONET", "PIDILITIND", "PIIND", "PNB", "POLYCAB", "POONAWALLA", "PVRINOX", "RAMCOCEM", "RBLBANK", "SAIL", "SBICARD", "SBILIFE", "SHREECEM", "SJVN", "SONACOMS", "SRF", "STARHEALTH", "SUPREMEIND", "SYNGENE", "TATACHEM", "TATACOMM", "TATACONSUM", "TATAELXSI", "TATAPOWER", "TATASTEEL", "TORNTPHARM", "TORNTPOWER", "TRENT", "UBL", "UNIONBANK", "UNITDSPR", "UPL", "VBL", "YESBANK", "ZEEL", "ZOMATO", "ZYDUSLIFE"]
 MCX_COMMODITIES = [{"name": "GOLD MINI", "yf": "GC=F", "tv": "MCX%3AGOLDM1%21", "unit": "$"}, {"name": "CRUDE OIL", "yf": "CL=F", "tv": "MCX%3ACRUDEOIL1%21", "unit": "$"}, {"name": "NATURAL GAS", "yf": "NG=F", "tv": "MCX%3ANATURALGAS1%21", "unit": "$"}]
 PIN_OPTIONS = sorted(list({"GOLD MINI", "CRUDE OIL", "NATURAL GAS"} | set(FNO_UNIVERSE) | set(FULL_FNO_EXTRA)))
 
 
 
 
-
-
 def get_nse_strike_step(spot: float) -> float:
-    if spot < 400: return 2.5
+    if spot < 200: return 1.0
+    elif spot < 400: return 2.5
     elif spot < 750: return 5.0
     elif spot < 1500: return 10.0
     elif spot < 3000: return 20.0
@@ -100,7 +99,7 @@ def calc_supertrend(df: pd.DataFrame, period: int = 14, mult: float = 2.2):
     tr = np.maximum(df['high'] - df['low'], np.maximum(abs(df['high'] - df['close'].shift(1)), abs(df['low'] - df['close'].shift(1))))
     atr = tr.ewm(alpha=1.0 / period, adjust=False).mean()
     upper, lower, close = (hl2 + mult * atr).to_numpy().copy(), (hl2 - mult * atr).to_numpy().copy(), df['close'].to_numpy()
-    st_val, direction = np.zeros(len(df)), np.ones(len(df))
+    st_val, direction = np.zeros(len(df)), np.ones(len(df), dtype=int)
     for i in range(1, len(df)):
         if close[i] > upper[i - 1]: direction[i] = 1
         elif close[i] < lower[i - 1]: direction[i] = -1
@@ -109,7 +108,8 @@ def calc_supertrend(df: pd.DataFrame, period: int = 14, mult: float = 2.2):
             if direction[i] == 1 and lower[i] < lower[i - 1]: lower[i] = lower[i - 1]
             if direction[i] == -1 and upper[i] > upper[i - 1]: upper[i] = upper[i - 1]
         st_val[i] = lower[i] if direction[i] == 1 else upper[i]
-    return round(float(st_val[-1]), 2), int(direction[-1]), float((atr.iloc[-1] / close[-1]) * math.sqrt(75 * 252))
+    dir_series = pd.Series(direction, index=df.index)
+    return round(float(st_val[-1]), 2), int(direction[-1]), float((atr.iloc[-1] / close[-1]) * math.sqrt(75 * 252)), dir_series
 
 def get_session_rb(sub_df: pd.DataFrame):
     if len(sub_df) < 2: return None, None, -1
@@ -185,7 +185,7 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 
                 rb_high, rb_low, rb_idx = get_session_rb(day_df)
                 active_df, rb_tag = day_df, "MCX (30m)"
             if rb_high is None: continue
-            st_lvl, st_dir, _ = calc_supertrend(df.rename(columns={"High": "high", "Low": "low", "Close": "close"}), 14, 2.2)
+            st_lvl, st_dir, _, _ = calc_supertrend(df.rename(columns={"High": "high", "Low": "low", "Close": "close"}), 14, 2.2)
             ema5 = round(float(day_df["Close"].ewm(span=5, adjust=False).mean().iloc[-1]), 2)
             ltp, pct_chg = round(float(day_df["Close"].iloc[-1]), 2), round(((float(day_df["Close"].iloc[-1]) - prev_close) / prev_close) * 100, 2)
             rb_rng = max(0.01, round(rb_high - rb_low, 2))
@@ -270,9 +270,9 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
             ltp, last_ts = round(float(day_df["Close"].iloc[-1]), 2), day_df.index[-1]
             rb_rng, is_pinned = max(0.05, round(rb_high - rb_low, 2)), sym in active_watchlist
             rb_mid = round(rb_low + (rb_rng * 0.5), 2)
-            if not is_pinned and (ltp < 350 or (rb_rng / ltp) * 100 < 0.45): continue
+            if not is_pinned and (ltp < 100 or (rb_rng / ltp) * 100 < 0.45): continue
 
-            st_lvl, st_dir, ann_iv = calc_supertrend(df.rename(columns={"High": "high", "Low": "low", "Close": "close"}), 14, 2.2)
+            st_lvl, st_dir, ann_iv, st_dir_series = calc_supertrend(df.rename(columns={"High": "high", "Low": "low", "Close": "close"}), 14, 2.2)
             ema5_series = day_df["Close"].ewm(span=5, adjust=False).mean()
             ema5, pct_chg = round(float(ema5_series.iloc[-1]), 2), round(((ltp - prev_close) / prev_close) * 100, 2)
             post_rb = active_df.iloc[rb_idx + 1:] if rb_idx + 1 < len(active_df) else active_df.iloc[-1:]
@@ -284,29 +284,29 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
             if replay_today:
                 poked_up, poked_dn = False, False
                 for ts, row in post_rb.iterrows():
-                    c_px, h_px, l_px, c_ema5 = float(row["Close"]), float(row["High"]), float(row["Low"]), float(ema5_series.loc[ts])
+                    c_px, h_px, l_px, c_ema5, c_st = float(row["Close"]), float(row["High"]), float(row["Low"]), float(ema5_series.loc[ts]), int(st_dir_series.loc[ts])
                     if h_px > rb_high: poked_up = True
                     if l_px < rb_low: poked_dn = True
                     after_bars = post_rb[post_rb.index > ts]
-                    if ts.time() >= dtime(10, 0) and poked_up and c_px <= rb_mid and c_px < c_ema5 and st_dir == -1 and ((rb_high - c_px) / c_px * 100) >= cushion:
+                    if ts.time() >= dtime(10, 0) and poked_up and c_px <= rb_mid and c_px < c_ema5 and c_st == -1 and ((rb_high - c_px) / c_px * 100) >= cushion:
                         hit_sl, hit_tgt = not after_bars[after_bars["High"] >= rb_high].empty, not after_bars[after_bars["Low"] <= (rb_low - rb_rng)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "SELL_CE", ann_iv)
                         card.update({"badge": f"🪤 {rb_tag} BULL TRAP @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-trap", "action": act, "px_plan": px_plan, "score": 3})
                         sell_traps.append(card); break
-                    elif ts.time() >= dtime(10, 0) and poked_dn and c_px >= rb_mid and c_px > c_ema5 and st_dir == 1 and ((c_px - rb_low) / c_px * 100) >= cushion:
+                    elif ts.time() >= dtime(10, 0) and poked_dn and c_px >= rb_mid and c_px > c_ema5 and c_st == 1 and ((c_px - rb_low) / c_px * 100) >= cushion:
                         hit_sl, hit_tgt = not after_bars[after_bars["Low"] <= rb_low].empty, not after_bars[after_bars["High"] >= (rb_high + rb_rng)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "SELL_PE", ann_iv)
                         card.update({"badge": f"🪤 {rb_tag} BEAR TRAP @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-trap", "action": act, "px_plan": px_plan, "score": 3})
                         sell_traps.append(card); break
-                    elif c_px > rb_high and c_px > c_ema5 and st_dir == 1 and ((c_px - rb_low) / c_px * 100) >= cushion:
+                    elif c_px > rb_high and c_px > c_ema5 and c_st == 1 and ((c_px - rb_low) / c_px * 100) >= cushion:
                         hit_sl, hit_tgt = not after_bars[after_bars["Low"] <= rb_low].empty, not after_bars[after_bars["High"] >= (rb_high + rb_rng * 2)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "BUY_CE", ann_iv)
                         card.update({"badge": f"🚀 {rb_tag} BUY CE @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-bull", "action": act, "px_plan": px_plan, "score": 3})
                         buy_breakouts.append(card); break
-                    elif c_px < rb_low and c_px < c_ema5 and st_dir == -1 and ((rb_high - c_px) / c_px * 100) >= cushion:
+                    elif c_px < rb_low and c_px < c_ema5 and c_st == -1 and ((rb_high - c_px) / c_px * 100) >= cushion:
                         hit_sl, hit_tgt = not after_bars[after_bars["High"] >= rb_high].empty, not after_bars[after_bars["Low"] <= (rb_low - rb_rng * 2)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "BUY_PE", ann_iv)
