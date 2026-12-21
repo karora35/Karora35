@@ -37,8 +37,8 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 LOW_MARGIN_FNO = {"AXISBANK", "SBIN", "ICICIBANK", "HINDALCO", "VEDL", "TATAMOTORS", "DLF", "TECHM", "WIPRO", "BPCL", "BEL", "IRCTC", "RVNL", "ITC", "NTPC", "POWERGRID", "COALINDIA", "NATIONALUM", "BANKBARODA", "CANBK", "UNIONBANK", "BANKINDIA", "PNB", "SAIL", "IDFCFIRSTB"}
-FNO_UNIVERSE = sorted(list(LOW_MARGIN_FNO | {"RELIANCE", "TCS", "INFY", "HDFCBANK", "KOTAKBANK", "BAJFINANCE", "BAJAJFINSV", "LT", "SUNPHARMA", "CIPLA", "DRREDDY", "DIVISLAB", "LUPIN", "M&M", "MARUTI", "BAJAJ-AUTO", "EICHERMOT", "HEROMOTOCO", "TVSMOTOR", "ASIANPAINT", "TITAN", "ULTRACEMCO", "GRASIM", "AMBUJACEM", "HCLTECH", "LTIM", "PERSISTENT", "COFORGE", "ADANIENT", "ADANIPORTS", "JSWSTEEL", "BHARTIARTL", "GODREJPROP", "OBEROIRLTY", "LODHA", "AUBANK", "INDUSINDBK", "BSE", "CDSL", "MCX", "ANGELONE", "DIXON", "TRENT", "HAL", "MAZDOCK", "INDIGO", "POLICYBZR", "PAYTM", "CHOLAFIN", "SHRIRAMFIN", "MUTHOOTFIN", "PFC", "RECLTD", "POLYCAB", "HAVELLS", "VOLTAS", "BLUESTARCO", "SIEMENS", "ABB", "CUMMINSIND", "BHARATFORG", "IIFL", "INDIANB"}))
-FULL_FNO_EXTRA = ["AARTIIND", "ABCAPITAL", "ABFRL", "ACC", "ALKEM", "ALOKINDS", "AMARAJABAT", "APOLLOHOSP", "APOLLOTYRE", "ASHOKLEY", "ASTRAL", "ATUL", "AUROPHARMA", "BALKRISIND", "BALRAMCHIN", "BANDHANBNK", "BANKINDIA", "BATAINDIA", "BERGEPAINT", "BHARATFORG", "BHEL", "BIOCON", "BOSCHLTD", "BRITANNIA", "CAMS", "CANFINHOME", "CHAMBLFERT", "CHOLAFIN", "COLPAL", "CONCOR", "COROMANDEL", "CROMPTON", "CUB", "DABUR", "DALBHARAT", "DEEPAKNTR", "DELHIVERY", "DIVISLAB", "DIXON", "DLF", "DRREDDY", "ESCORTS", "EXIDEIND", "FEDERALBNK", "GAIL", "GLENMARK", "GMRINFRA", "GNFC", "GODREJCP", "GRANULES", "GUJGASLTD", "HAL", "HDFCAMC", "HDFCLIFE", "HINDCOPPER", "HINDPETRO", "HINDUNILVR", "HONAUT", "HUDCO", "ICICIGI", "ICICIPRULI", "IDEA", "IDFCFIRSTB", "IEX", "IGL", "IIFL", "INDHOTEL", "INDIACEM", "INDIAMART", "INDIANB", "INDUSTOWER", "INTELLECT", "IOC", "IPCALAB", "IRCTC", "IRFC", "JINDALSTEL", "JKCEMENT", "JUBLFOOD", "KALYANKJIL", "KEI", "KFINTECH", "KPITTECH", "L&TFH", "LALPATHLAB", "LAURUSLABS", "LICHSGFIN", "LICI", "LTTS", "M&MFIN", "MANAPPURAM", "MARICO", "MAXHEALTH", "METROPOLIS", "MFSL", "MGL", "MOTHERSON", "MPHASIS", "MRF", "NAUKRI", "NAVINFLUOR", "NBCC", "NESTLEIND", "NHPC", "NMDC", "NYKAA", "OBEROIRLTY", "OFSS", "ONGC", "PAGEIND", "PATANJALI", "PEL", "PETRONET", "PIDILITIND", "PIIND", "PNB", "POLYCAB", "POONAWALLA", "PVRINOX", "RAMCOCEM", "RBLBANK", "SAIL", "SBICARD", "SBILIFE", "SHREECEM", "SJVN", "SONACOMS", "SRF", "STARHEALTH", "SUPREMEIND", "SYNGENE", "TATACHEM", "TATACOMM", "TATACONSUM", "TATAELXSI", "TATAPOWER", "TATASTEEL", "TORNTPHARM", "TORNTPOWER", "TRENT", "UBL", "UNIONBANK", "UNITDSPR", "UPL", "VBL", "YESBANK", "ZEEL", "ZOMATO", "ZYDUSLIFE"]
+FNO_UNIVERSE = sorted(list(LOW_MARGIN_FNO | {"RELIANCE", "TCS", "INFY", "HDFCBANK", "KOTAKBANK", "BAJFINANCE", "BAJAJFINSV", "LT", "SUNPHARMA", "CIPLA", "DRREDDY", "DIVISLAB", "LUPIN", "M&M", "MARUTI", "BAJAJ-AUTO", "EICHERMOT", "HEROMOTOCO", "TVSMOTOR", "ASIANPAINT", "TITAN", "ULTRACEMCO", "GRASIM", "AMBUJACEM", "HCLTECH", "LTIM", "PERSISTENT", "COFORGE", "ADANIENT", "ADANIPORTS", "JSWSTEEL", "BHARTIARTL", "GODREJPROP", "OBEROIRLTY", "LODHA", "AUBANK", "INDUSINDBK", "BSE", "CDSL", "MCX", "ANGELONE", "DIXON", "TRENT", "HAL", "MAZDOCK", "INDIGO", "POLICYBZR", "PAYTM", "CHOLAFIN", "SHRIRAMFIN", "MUTHOOTFIN", "PFC", "RECLTD", "POLYCAB", "HAVELLS", "VOLTAS", "BLUESTARCO", "SIEMENS", "ABB", "CUMMINSIND", "BHARATFORG", "IIFL", "INDIANB", "TITAGARH"}))
+FULL_FNO_EXTRA = ["AARTIIND", "ABCAPITAL", "ABFRL", "ACC", "ALKEM", "ALOKINDS", "AMARAJABAT", "APOLLOHOSP", "APOLLOTYRE", "ASHOKLEY", "ASTRAL", "ATUL", "AUROPHARMA", "BALKRISIND", "BALRAMCHIN", "BANDHANBNK", "BANKINDIA", "BATAINDIA", "BERGEPAINT", "BHARATFORG", "BHEL", "BIOCON", "BOSCHLTD", "BRITANNIA", "CAMS", "CANFINHOME", "CHAMBLFERT", "CHOLAFIN", "COLPAL", "CONCOR", "COROMANDEL", "CROMPTON", "CUB", "DABUR", "DALBHARAT", "DEEPAKNTR", "DELHIVERY", "DIVISLAB", "DIXON", "DLF", "DRREDDY", "ESCORTS", "EXIDEIND", "FEDERALBNK", "GAIL", "GLENMARK", "GMRINFRA", "GNFC", "GODREJCP", "GRANULES", "GUJGASLTD", "HAL", "HDFCAMC", "HDFCLIFE", "HINDCOPPER", "HINDPETRO", "HINDUNILVR", "HONAUT", "HUDCO", "ICICIGI", "ICICIPRULI", "IDEA", "IDFCFIRSTB", "IEX", "IGL", "IIFL", "INDHOTEL", "INDIACEM", "INDIAMART", "INDIANB", "INDUSTOWER", "INTELLECT", "IOC", "IPCALAB", "IRCTC", "IRFC", "JINDALSTEL", "JKCEMENT", "JUBLFOOD", "KALYANKJIL", "KEI", "KFINTECH", "KPITTECH", "L&TFH", "LALPATHLAB", "LAURUSLABS", "LICHSGFIN", "LICI", "LTTS", "M&MFIN", "MANAPPURAM", "MARICO", "MAXHEALTH", "METROPOLIS", "MFSL", "MGL", "MOTHERSON", "MPHASIS", "MRF", "NAUKRI", "NAVINFLUOR", "NBCC", "NESTLEIND", "NHPC", "NMDC", "NYKAA", "OBEROIRLTY", "OFSS", "ONGC", "PAGEIND", "PATANJALI", "PEL", "PETRONET", "PIDILITIND", "PIIND", "PNB", "POLYCAB", "POONAWALLA", "PVRINOX", "RAMCOCEM", "RBLBANK", "SAIL", "SBICARD", "SBILIFE", "SHREECEM", "SJVN", "SONACOMS", "SRF", "STARHEALTH", "SUPREMEIND", "SYNGENE", "TATACHEM", "TATACOMM", "TATACONSUM", "TATAELXSI", "TATAPOWER", "TATASTEEL", "TITAGARH", "TORNTPHARM", "TORNTPOWER", "TRENT", "UBL", "UNIONBANK", "UNITDSPR", "UPL", "VBL", "YESBANK", "ZEEL", "ZOMATO", "ZYDUSLIFE"]
 MCX_COMMODITIES = [{"name": "GOLD MINI", "yf": "GC=F", "tv": "MCX%3AGOLDM1%21", "unit": "$"}, {"name": "CRUDE OIL", "yf": "CL=F", "tv": "MCX%3ACRUDEOIL1%21", "unit": "$"}, {"name": "NATURAL GAS", "yf": "NG=F", "tv": "MCX%3ANATURALGAS1%21", "unit": "$"}]
 PIN_OPTIONS = sorted(list({"GOLD MINI", "CRUDE OIL", "NATURAL GAS"} | set(FNO_UNIVERSE) | set(FULL_FNO_EXTRA)))
 
@@ -388,7 +388,6 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
 
 gainers_5, losers_5 = get_live_fno_movers()
 mover_syms = [x["sym"] for x in (gainers_5 + losers_5)]
-all_selectable = sorted(list(set(PIN_OPTIONS) | set(mover_syms)))
 
 h1, h2, h3, h4, h5, h6, h7 = st.columns([1.7, 1.0, 0.9, 0.9, 0.85, 0.85, 0.45])
 with h1: st.markdown("<div style='font-size:16px; font-weight:800; color:#F8FAFC; padding-top:4px;'>⚡ MAHAKAAL | NSE & MCX</div>", unsafe_allow_html=True)
@@ -400,12 +399,17 @@ with h6: sound_on = st.checkbox("🗣️ Voice Alert", value=True)
 with h7:
     if st.button("🔄", use_container_width=True, help="Scan Now"): st.rerun()
 
-w1, w2, w3, w4, w5 = st.columns([2.2, 0.8, 0.8, 0.9, 0.8])
-with w1: pinned_trades = st.multiselect("Pin Open Trades", options=all_selectable, default=[], placeholder="📌 Pin active trade(s) to lock SL Guard...", label_visibility="collapsed")
-with w2: trade_side = st.selectbox("Side", ["SELL OPT", "BUY OPT"], index=0, label_visibility="collapsed")
-with w3: lot_qty = st.number_input("Lot Qty", min_value=1, max_value=5000, value=750, step=25, label_visibility="collapsed")
-with w4: entry_prem = st.number_input("Entry ₹", min_value=0.5, max_value=500.0, value=16.0, step=0.5, label_visibility="collapsed")
-with w5: sl_buffer = st.slider("SL %", 0.10, 0.50, 0.20, 0.05, label_visibility="collapsed")
+w1, w2, w3, w4, w5, w6 = st.columns([1.5, 1.4, 0.7, 0.65, 0.75, 0.65])
+with w1:
+    custom_movers_raw = st.text_input("Daily Gainers/Losers", value="", placeholder="➕ Add Gainers/Losers (e.g. TITAGARH, IIFL)...", label_visibility="collapsed")
+custom_movers = [s.strip().upper().replace(".NS", "") for s in custom_movers_raw.replace(",", " ").split() if s.strip()]
+all_selectable = sorted(list(set(PIN_OPTIONS) | set(mover_syms) | set(custom_movers)))
+
+with w2: pinned_trades = st.multiselect("Pin Open Trades", options=all_selectable, default=[], placeholder="📌 Pin active trade(s) for SL Guard...", label_visibility="collapsed")
+with w3: trade_side = st.selectbox("Side", ["SELL OPT", "BUY OPT"], index=0, label_visibility="collapsed")
+with w4: lot_qty = st.number_input("Lot Qty", min_value=1, max_value=5000, value=750, step=25, label_visibility="collapsed")
+with w5: entry_prem = st.number_input("Entry ₹", min_value=0.5, max_value=500.0, value=16.0, step=0.5, label_visibility="collapsed")
+with w6: sl_buffer = st.slider("SL %", 0.10, 0.50, 0.20, 0.05, label_visibility="collapsed")
 
 pts_be, pts_tgt, pts_sl = round(1000.0 / max(1, lot_qty), 2), round(2500.0 / max(1, lot_qty), 2), round(1500.0 / max(1, lot_qty), 2)
 be_px  = max(0.05, round(entry_prem - pts_be, 2)) if trade_side == "SELL OPT" else round(entry_prem + pts_be, 2)
@@ -421,9 +425,9 @@ if gainers_5 or losers_5:
 if auto_refresh and not replay_today: enable_auto_refresh(60)
 
 nse_pinned = [s for s in pinned_trades if s not in {"GOLD MINI", "CRUDE OIL", "NATURAL GAS"}]
-target_pool = sorted(list((LOW_MARGIN_FNO if low_margin_only else set(FNO_UNIVERSE)) | set(mover_syms) | set(nse_pinned)))
+target_pool = sorted(list((LOW_MARGIN_FNO if low_margin_only else set(FNO_UNIVERSE)) | set(mover_syms) | set(custom_movers) | set(nse_pinned)))
 
-with st.spinner("Scanning NSE (Core + Live Top 10 Movers), MCX & Calculating Option Strikes..."):
+with st.spinner("Scanning NSE (Core + Auto & Custom Daily Movers), MCX & Calculating Option Strikes..."):
     top_sell, top_buy = scan_option_setups(target_pool, session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=nse_pinned, replay_today=replay_today)
     mcx_items = scan_mcx_commodities(session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=pinned_trades)
 
@@ -454,7 +458,7 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str, def
             tv_sym = item.get("tv", f"NSE%3A{item['symbol']}")
             tv_url = f"https://tradingview.com{tv_sym}"
             card_border = "#FF1744" if item.get("sl_alert") else border_col
-            mover_badge = " 🔥" if item["symbol"] in mover_syms else ""
+            mover_badge = " 🔥" if (item["symbol"] in mover_syms or item["symbol"] in custom_movers) else ""
             st.markdown(f"<div class='mk-card' style='border-top: 2px solid {card_border};'><div style='display:flex; justify-content:space-between; align-items:center;'><a href='{tv_url}' target='_blank' style='text-decoration:none;'><span class='mk-sym'>{item['symbol']}{mover_badge} ↗</span></a><span class='{pct_cls}'>{item['pct']:+.2f}%</span></div><div class='mk-ltp'>{curr}{item['ltp']:,.2f}</div><div class='mk-meta'>{item['rb_tag']}: <b>{item['rb_low']:.2f}–{item['rb_high']:.2f}</b></div><div class='mk-meta'>5EMA: <b>{item['ema5']:.2f}</b> | ST: <b>{item['st']:.2f}{st_arrow}</b></div><div class='track-bar'><div style='width:8px; height:8px; border-radius:50%; background:{dot_col}; position:absolute; top:-2px; left:{item['pos']}%; box-shadow:0 0 7px {dot_col};'></div></div><div><span class='{item['pill_cls']}'>{item['badge']}</span></div><div class='mk-strike'>{item['action']}</div><div class='mk-optpx'>{item['px_plan']}</div></div>", unsafe_allow_html=True)
 
 mode_lbl = "📜 TODAY'S REPLAY" if replay_today else "Fresh <20m + Pinned SL Guard"
