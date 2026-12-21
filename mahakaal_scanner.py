@@ -5,7 +5,9 @@ import streamlit.components.v1 as components
 import pandas as pd
 import numpy as np
 import yfinance as yf
-from datetime import datetime, time as dtime
+now_ist = datetime.now(ZoneInfo("Asia/Kolkata"))
+age_m = max(0, int((now_ist - trig_ts).total_seconds() // 60))
+
 
 st.set_page_config(page_title="MAHAKAAL | NSE & MCX 1-Lot Seller Radar", layout="wide", initial_sidebar_state="collapsed")
 
