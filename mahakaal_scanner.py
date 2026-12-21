@@ -442,7 +442,9 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str, def
             pct_cls = "pill-bull" if item["pct"] >= 0 else "pill-bear"
             st_arrow = "↑" if item["st_dir"] == 1 else "↓"
             curr = item.get("unit", default_curr)
-            tv_url = f"https://tradingview.com{item.get('tv', f'NSE%3A{item[\"symbol\"]}')}"
+                        tv_sym = item.get("tv", f"NSE%3A{item['symbol']}")
+            tv_url = f"https://tradingview.com{tv_sym}"
+
             card_border = "#FF1744" if item.get("sl_alert") else border_col
             st.markdown(f"<div class='mk-card' style='border-top: 2px solid {card_border};'><div style='display:flex; justify-content:space-between; align-items:center;'><a href='{tv_url}' target='_blank' style='text-decoration:none;'><span class='mk-sym'>{item['symbol']} ↗</span></a><span class='{pct_cls}'>{item['pct']:+.2f}%</span></div><div class='mk-ltp'>{curr}{item['ltp']:,.2f}</div><div class='mk-meta'>{item['rb_tag']}: <b>{item['rb_low']:.2f}–{item['rb_high']:.2f}</b></div><div class='mk-meta'>5EMA: <b>{item['ema5']:.2f}</b> | ST: <b>{item['st']:.2f}{st_arrow}</b></div><div class='track-bar'><div style='width:8px; height:8px; border-radius:50%; background:{dot_col}; position:absolute; top:-2px; left:{item['pos']}%; box-shadow:0 0 7px {dot_col};'></div></div><div><span class='{item['pill_cls']}'>{item['badge']}</span></div><div class='mk-strike'>{item['action']}</div><div class='mk-optpx'>{item['px_plan']}</div></div>", unsafe_allow_html=True)
 
