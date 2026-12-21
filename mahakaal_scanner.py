@@ -36,11 +36,12 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-LOW_MARGIN_FNO = {"AXISBANK", "SBIN", "ICICIBANK", "HINDALCO", "VEDL", "TATAMOTORS", "DLF", "TECHM", "WIPRO", "BPCL", "BEL", "IRCTC", "RVNL", "ITC", "NTPC", "POWERGRID", "COALINDIA", "NATIONALUM", "BANKBARODA", "CANBK", "UNIONBANK", "BANKINDIA", "PNB", "SAIL", "IDFCFIRSTB"}
-FNO_UNIVERSE = sorted(list(LOW_MARGIN_FNO | {"RELIANCE", "TCS", "INFY", "HDFCBANK", "KOTAKBANK", "BAJFINANCE", "BAJAJFINSV", "LT", "SUNPHARMA", "CIPLA", "DRREDDY", "DIVISLAB", "LUPIN", "M&M", "MARUTI", "BAJAJ-AUTO", "EICHERMOT", "HEROMOTOCO", "TVSMOTOR", "ASIANPAINT", "TITAN", "ULTRACEMCO", "GRASIM", "AMBUJACEM", "HCLTECH", "LTIM", "PERSISTENT", "COFORGE", "ADANIENT", "ADANIPORTS", "JSWSTEEL", "BHARTIARTL", "GODREJPROP", "OBEROIRLTY", "LODHA", "AUBANK", "INDUSINDBK", "BSE", "CDSL", "MCX", "ANGELONE", "DIXON", "TRENT", "HAL", "MAZDOCK", "INDIGO", "POLICYBZR", "PAYTM", "CHOLAFIN", "SHRIRAMFIN", "MUTHOOTFIN", "PFC", "RECLTD", "POLYCAB", "HAVELLS", "VOLTAS", "BLUESTARCO", "SIEMENS", "ABB", "CUMMINSIND", "BHARATFORG", "IIFL", "INDIANB", "TITAGARH"}))
+LOW_MARGIN_FNO = {"AXISBANK", "SBIN", "ICICIBANK", "HINDALCO", "VEDL", "TATAMOTORS", "DLF", "TECHM", "WIPRO", "BPCL", "BEL", "IRCTC", "RVNL", "ITC", "NTPC", "POWERGRID", "COALINDIA", "NATIONALUM", "BANKBARODA", "CANBK", "PNB", "SAIL", "IDFCFIRSTB"}
+FNO_UNIVERSE = sorted(list(LOW_MARGIN_FNO | {"RELIANCE", "TCS", "INFY", "HDFCBANK", "KOTAKBANK", "BAJFINANCE", "BAJAJFINSV", "LT", "SUNPHARMA", "CIPLA", "DRREDDY", "DIVISLAB", "LUPIN", "M&M", "MARUTI", "BAJAJ-AUTO", "EICHERMOT", "HEROMOTOCO", "TVSMOTOR", "ASIANPAINT", "TITAN", "ULTRACEMCO", "GRASIM", "AMBUJACEM", "HCLTECH", "LTIM", "PERSISTENT", "COFORGE", "ADANIENT", "ADANIPORTS", "JSWSTEEL", "BHARTIARTL", "GODREJPROP", "OBEROIRLTY", "LODHA", "AUBANK", "INDUSINDBK", "BSE", "CDSL", "MCX", "ANGELONE", "DIXON", "TRENT", "HAL", "MAZDOCK", "INDIGO", "POLICYBZR", "PAYTM", "CHOLAFIN", "SHRIRAMFIN", "MUTHOOTFIN", "PFC", "RECLTD", "POLYCAB", "HAVELLS", "VOLTAS", "BLUESTARCO", "SIEMENS", "ABB", "CUMMINSIND", "BHARATFORG"}))
 FULL_FNO_EXTRA = ["AARTIIND", "ABCAPITAL", "ABFRL", "ACC", "ALKEM", "ALOKINDS", "AMARAJABAT", "APOLLOHOSP", "APOLLOTYRE", "ASHOKLEY", "ASTRAL", "ATUL", "AUROPHARMA", "BALKRISIND", "BALRAMCHIN", "BANDHANBNK", "BANKINDIA", "BATAINDIA", "BERGEPAINT", "BHARATFORG", "BHEL", "BIOCON", "BOSCHLTD", "BRITANNIA", "CAMS", "CANFINHOME", "CHAMBLFERT", "CHOLAFIN", "COLPAL", "CONCOR", "COROMANDEL", "CROMPTON", "CUB", "DABUR", "DALBHARAT", "DEEPAKNTR", "DELHIVERY", "DIVISLAB", "DIXON", "DLF", "DRREDDY", "ESCORTS", "EXIDEIND", "FEDERALBNK", "GAIL", "GLENMARK", "GMRINFRA", "GNFC", "GODREJCP", "GRANULES", "GUJGASLTD", "HAL", "HDFCAMC", "HDFCLIFE", "HINDCOPPER", "HINDPETRO", "HINDUNILVR", "HONAUT", "HUDCO", "ICICIGI", "ICICIPRULI", "IDEA", "IDFCFIRSTB", "IEX", "IGL", "IIFL", "INDHOTEL", "INDIACEM", "INDIAMART", "INDIANB", "INDUSTOWER", "INTELLECT", "IOC", "IPCALAB", "IRCTC", "IRFC", "JINDALSTEL", "JKCEMENT", "JUBLFOOD", "KALYANKJIL", "KEI", "KFINTECH", "KPITTECH", "L&TFH", "LALPATHLAB", "LAURUSLABS", "LICHSGFIN", "LICI", "LTTS", "M&MFIN", "MANAPPURAM", "MARICO", "MAXHEALTH", "METROPOLIS", "MFSL", "MGL", "MOTHERSON", "MPHASIS", "MRF", "NAUKRI", "NAVINFLUOR", "NBCC", "NESTLEIND", "NHPC", "NMDC", "NYKAA", "OBEROIRLTY", "OFSS", "ONGC", "PAGEIND", "PATANJALI", "PEL", "PETRONET", "PIDILITIND", "PIIND", "PNB", "POLYCAB", "POONAWALLA", "PVRINOX", "RAMCOCEM", "RBLBANK", "SAIL", "SBICARD", "SBILIFE", "SHREECEM", "SJVN", "SONACOMS", "SRF", "STARHEALTH", "SUPREMEIND", "SYNGENE", "TATACHEM", "TATACOMM", "TATACONSUM", "TATAELXSI", "TATAPOWER", "TATASTEEL", "TITAGARH", "TORNTPHARM", "TORNTPOWER", "TRENT", "UBL", "UNIONBANK", "UNITDSPR", "UPL", "VBL", "YESBANK", "ZEEL", "ZOMATO", "ZYDUSLIFE"]
 MCX_COMMODITIES = [{"name": "GOLD MINI", "yf": "GC=F", "tv": "MCX%3AGOLDM1%21", "unit": "$"}, {"name": "CRUDE OIL", "yf": "CL=F", "tv": "MCX%3ACRUDEOIL1%21", "unit": "$"}, {"name": "NATURAL GAS", "yf": "NG=F", "tv": "MCX%3ANATURALGAS1%21", "unit": "$"}]
 PIN_OPTIONS = sorted(list({"GOLD MINI", "CRUDE OIL", "NATURAL GAS"} | set(FNO_UNIVERSE) | set(FULL_FNO_EXTRA)))
+
 
 
 
@@ -283,41 +284,56 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
             card = {"symbol": sym, "ltp": ltp, "pct": pct_chg, "rb_high": rb_high, "rb_low": rb_low, "rb_tag": rb_tag, "st": round(st_lvl, 2), "st_dir": st_dir, "ema5": ema5, "pos": pos_pct, "sl_alert": False}
 
             if replay_today:
-                poked_up, poked_dn, matched_replay = False, False, False
+                poked_up, poked_dn, bull_cnt, bear_cnt, trap_found, bo_found = False, False, 0, 0, False, False
                 for ts, row in post_rb.iterrows():
                     c_px, h_px, l_px, c_ema5, c_st = float(row["Close"]), float(row["High"]), float(row["Low"]), float(ema5_series.loc[ts]), int(st_dir_series.loc[ts])
-                    if h_px > rb_high: poked_up = True
-                    if l_px < rb_low: poked_dn = True
+                    if h_px > rb_high: poked_up = True; bull_cnt += 1
+                    if l_px < rb_low: poked_dn = True; bear_cnt += 1
                     after_bars = post_rb[post_rb.index > ts]
-                    if ts.time() >= dtime(10, 0) and poked_up and c_px <= rb_mid and c_px < c_ema5 and c_st == -1 and ((rb_high - c_px) / c_px * 100) >= cushion:
+
+                    if not trap_found and ts.time() >= dtime(10, 0) and poked_up and c_px <= rb_mid and c_px < c_ema5 and c_st == -1 and ((rb_high - c_px) / c_px * 100) >= cushion:
                         hit_sl, hit_tgt = not after_bars[after_bars["High"] >= rb_high].empty, not after_bars[after_bars["Low"] <= (rb_low - rb_rng)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "SELL_CE", ann_iv)
-                        card.update({"badge": f"🪤 {rb_tag} BULL TRAP @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-trap", "action": act, "px_plan": px_plan, "score": base_score})
-                        sell_traps.append(card); matched_replay = True; break
-                    elif ts.time() >= dtime(10, 0) and poked_dn and c_px >= rb_mid and c_px > c_ema5 and c_st == 1 and ((c_px - rb_low) / c_px * 100) >= cushion:
+                        sell_traps.append(dict(card, badge=f"🪤 {rb_tag} BULL TRAP @{ts.strftime('%H:%M')} • {res}", pill_cls="pill-sl-hit" if hit_sl else "pill-trap", action=act, px_plan=px_plan, score=base_score))
+                        trap_found = True
+                    elif not trap_found and ts.time() >= dtime(10, 0) and poked_dn and c_px >= rb_mid and c_px > c_ema5 and c_st == 1 and ((c_px - rb_low) / c_px * 100) >= cushion:
                         hit_sl, hit_tgt = not after_bars[after_bars["Low"] <= rb_low].empty, not after_bars[after_bars["High"] >= (rb_high + rb_rng)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "SELL_PE", ann_iv)
-                        card.update({"badge": f"🪤 {rb_tag} BEAR TRAP @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-trap", "action": act, "px_plan": px_plan, "score": base_score})
-                        sell_traps.append(card); matched_replay = True; break
-                    elif c_px > rb_high and c_px > c_ema5 and c_st == 1 and ((c_px - rb_low) / c_px * 100) >= cushion:
-                        hit_sl, hit_tgt = not after_bars[after_bars["Low"] <= rb_low].empty, not after_bars[after_bars["High"] >= (rb_high + rb_rng * 2)].empty
-                        res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
-                        act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "BUY_CE", ann_iv)
-                        card.update({"badge": f"🚀 {rb_tag} BUY CE @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-bull", "action": act, "px_plan": px_plan, "score": base_score})
-                        buy_breakouts.append(card); matched_replay = True; break
-                    elif c_px < rb_low and c_px < c_ema5 and c_st == -1 and ((rb_high - c_px) / c_px * 100) >= cushion:
-                        hit_sl, hit_tgt = not after_bars[after_bars["High"] >= rb_high].empty, not after_bars[after_bars["Low"] <= (rb_low - rb_rng * 2)].empty
-                        res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
-                        act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "BUY_PE", ann_iv)
-                        card.update({"badge": f"🔻 {rb_tag} BUY PE @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-bear", "action": act, "px_plan": px_plan, "score": base_score})
-                        buy_breakouts.append(card); matched_replay = True; break
-                if not matched_replay and is_custom:
-                    card.update({"badge": f"⏳ {rb_tag} NO TRIGGER TODAY", "pill_cls": "pill-blue", "action": "DID NOT CLEAR CRITERIA", "px_plan": f"RB: {rb_low:.2f}–{rb_high:.2f} | ST {'↑' if st_dir==1 else '↓'}", "score": base_score})
-                    buy_breakouts.append(card)
-                continue
+                        sell_traps.append(dict(card, badge=f"🪤 {rb_tag} BEAR TRAP @{ts.strftime('%H:%M')} • {res}", pill_cls="pill-sl-hit" if hit_sl else "pill-trap", action=act, px_plan=px_plan, score=base_score))
+                        trap_found = True
 
+                    if not bo_found and ts.time() >= dtime(9, 35) and bull_cnt >= 2 and c_px > rb_high and c_px > c_ema5 and c_st == 1 and ((c_px - rb_low) / c_px * 100) >= cushion:
+                        ext = (c_px - rb_high) / rb_rng
+                        prefer_sell = (ext > 1.0 or ann_iv > 0.32) and not trap_found
+                        hit_sl, hit_tgt = not after_bars[after_bars["Low"] <= rb_low].empty, not after_bars[after_bars["High"] >= (rb_high + rb_rng * (1.2 if prefer_sell else 2.0))].empty
+                        res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
+                        if prefer_sell:
+                            act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "SELL_PE", ann_iv)
+                            sell_traps.append(dict(card, badge=f"🛡️ {rb_tag} SAFE SELL PE @{ts.strftime('%H:%M')} • {res}", pill_cls="pill-sl-hit" if hit_sl else "pill-trap", action=act, px_plan=px_plan, score=base_score))
+                            trap_found = True
+                        else:
+                            act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "BUY_CE", ann_iv)
+                            buy_breakouts.append(dict(card, badge=f"🚀 {rb_tag} BUY CE @{ts.strftime('%H:%M')} • {res}", pill_cls="pill-sl-hit" if hit_sl else "pill-bull", action=act, px_plan=px_plan, score=base_score))
+                        bo_found = True
+                    elif not bo_found and ts.time() >= dtime(9, 35) and bear_cnt >= 2 and c_px < rb_low and c_px < c_ema5 and c_st == -1 and ((rb_high - c_px) / c_px * 100) >= cushion:
+                        ext = (rb_low - c_px) / rb_rng
+                        prefer_sell = (ext > 1.0 or ann_iv > 0.32) and not trap_found
+                        hit_sl, hit_tgt = not after_bars[after_bars["High"] >= rb_high].empty, not after_bars[after_bars["Low"] <= (rb_low - rb_rng * (1.2 if prefer_sell else 2.0))].empty
+                        res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
+                        if prefer_sell:
+                            act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "SELL_CE", ann_iv)
+                            sell_traps.append(dict(card, badge=f"🛡️ {rb_tag} SAFE SELL CE @{ts.strftime('%H:%M')} • {res}", pill_cls="pill-sl-hit" if hit_sl else "pill-trap", action=act, px_plan=px_plan, score=base_score))
+                            trap_found = True
+                        else:
+                            act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "BUY_PE", ann_iv)
+                            buy_breakouts.append(dict(card, badge=f"🔻 {rb_tag} BUY PE @{ts.strftime('%H:%M')} • {res}", pill_cls="pill-sl-hit" if hit_sl else "pill-bear", action=act, px_plan=px_plan, score=base_score))
+                        bo_found = True
+
+                if not trap_found and not bo_found and is_custom:
+                    buy_breakouts.append(dict(card, badge=f"⏳ {rb_tag} NO TRIGGER TODAY", pill_cls="pill-blue", action="DID NOT CLEAR CRITERIA", px_plan=f"RB: {rb_low:.2f}–{rb_high:.2f} | ST {'↑' if st_dir==1 else '↓'}", score=base_score))
+                continue
 
 
 
@@ -336,8 +352,7 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
                 act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "SELL_CE", ann_iv)
                 sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
                 if is_pinned and sl_hit and sl_lbl: badge, pill_cls = f"{sl_lbl} ({rb_high:.2f})", sl_cls
-                card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": base_score, "sl_alert": (is_pinned and sl_hit)})
-                sell_traps.append(card)
+                sell_traps.append(dict(card, badge=badge, pill_cls=pill_cls, action=act, px_plan=px_plan, score=base_score, sl_alert=(is_pinned and sl_hit)))
             elif not bear_poke_bars.empty and ltp >= rb_mid and (is_pinned or (now_ist.time() >= dtime(10, 0) and st_dir == 1 and ltp > ema5 and dist_low >= cushion)):
                 after_poke = post_rb[post_rb.index >= bear_poke_bars.index[-1]]
                 conf_bars = after_poke[after_poke["Close"] >= rb_mid]
@@ -348,30 +363,41 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
                 act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "SELL_PE", ann_iv)
                 sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
                 if is_pinned and sl_hit and sl_lbl: badge, pill_cls = f"{sl_lbl} ({rb_low:.2f})", sl_cls
-                card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": base_score, "sl_alert": (is_pinned and sl_hit)})
-                sell_traps.append(card)
-            elif ltp > rb_high and (is_pinned or (st_dir == 1 and ltp > ema5 and dist_low >= cushion)) and len(bull_poke_bars) >= 2:
+                sell_traps.append(dict(card, badge=badge, pill_cls=pill_cls, action=act, px_plan=px_plan, score=base_score, sl_alert=(is_pinned and sl_hit)))
+            elif ltp > rb_high and (is_pinned or (now_ist.time() >= dtime(9, 35) and st_dir == 1 and ltp > ema5 and dist_low >= cushion)) and len(bull_poke_bars) >= 2:
                 trig_ts = bull_poke_bars.index[1]
                 age_m = max(0, int((now_ist - trig_ts).total_seconds() // 60))
                 if not is_pinned and not is_custom and age_m > 20: continue
-                if round((ltp - rb_high) / rb_rng, 2) <= 1.6 or is_pinned or is_custom:
-                    badge, pill_cls = f"{'📌 ' if is_pinned else '🚀 '}BUY CE @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-bull"
-                    act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "BUY_CE", ann_iv)
+                ext = round((ltp - rb_high) / rb_rng, 2)
+                if ext <= 1.8 or is_pinned or is_custom:
+                    prefer_sell = (ext > 1.0 or ann_iv > 0.32) and not is_pinned
                     sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
-                    if is_pinned and sl_hit and sl_lbl: badge, pill_cls = f"{sl_lbl} ({rb_low:.2f})", sl_cls
-                    card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": base_score, "sl_alert": (is_pinned and sl_hit)})
-                    buy_breakouts.append(card)
-            elif ltp < rb_low and (is_pinned or (st_dir == -1 and ltp < ema5 and dist_high >= cushion)) and len(bear_poke_bars) >= 2:
+                    if prefer_sell:
+                        badge, pill_cls = f"🛡️ {rb_tag} SAFE SELL PE @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-trap"
+                        act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "SELL_PE", ann_iv)
+                        sell_traps.append(dict(card, badge=badge, pill_cls=pill_cls, action=act, px_plan=px_plan, score=base_score, sl_alert=False))
+                    else:
+                        badge, pill_cls = f"{'📌 ' if is_pinned else '🚀 '}BUY CE @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-bull"
+                        act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "BUY_CE", ann_iv)
+                        if is_pinned and sl_hit and sl_lbl: badge, pill_cls = f"{sl_lbl} ({rb_low:.2f})", sl_cls
+                        buy_breakouts.append(dict(card, badge=badge, pill_cls=pill_cls, action=act, px_plan=px_plan, score=base_score, sl_alert=(is_pinned and sl_hit)))
+            elif ltp < rb_low and (is_pinned or (now_ist.time() >= dtime(9, 35) and st_dir == -1 and ltp < ema5 and dist_high >= cushion)) and len(bear_poke_bars) >= 2:
                 trig_ts = bear_poke_bars.index[1]
                 age_m = max(0, int((now_ist - trig_ts).total_seconds() // 60))
                 if not is_pinned and not is_custom and age_m > 20: continue
-                if round((rb_low - ltp) / rb_rng, 2) <= 1.6 or is_pinned or is_custom:
-                    badge, pill_cls = f"{'📌 ' if is_pinned else '🔻 '}BUY PE @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-bear"
-                    act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "BUY_PE", ann_iv)
+                ext = round((rb_low - ltp) / rb_rng, 2)
+                if ext <= 1.8 or is_pinned or is_custom:
+                    prefer_sell = (ext > 1.0 or ann_iv > 0.32) and not is_pinned
                     sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
-                    if is_pinned and sl_hit and sl_lbl: badge, pill_cls = f"{sl_lbl} ({rb_high:.2f})", sl_cls
-                    card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": base_score, "sl_alert": (is_pinned and sl_hit)})
-                    buy_breakouts.append(card)
+                    if prefer_sell:
+                        badge, pill_cls = f"🛡️ {rb_tag} SAFE SELL CE @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-trap"
+                        act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "SELL_CE", ann_iv)
+                        sell_traps.append(dict(card, badge=badge, pill_cls=pill_cls, action=act, px_plan=px_plan, score=base_score, sl_alert=False))
+                    else:
+                        badge, pill_cls = f"{'📌 ' if is_pinned else '🔻 '}BUY PE @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-bear"
+                        act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "BUY_PE", ann_iv)
+                        if is_pinned and sl_hit and sl_lbl: badge, pill_cls = f"{sl_lbl} ({rb_high:.2f})", sl_cls
+                        buy_breakouts.append(dict(card, badge=badge, pill_cls=pill_cls, action=act, px_plan=px_plan, score=base_score, sl_alert=(is_pinned and sl_hit)))
             elif is_pinned or (now_ist.time() >= dtime(10, 0) and rb_low < ltp < rb_high and len(post_rb) >= 4 and dist_high >= cushion and dist_low >= cushion and max(0, int((now_ist - last_ts).total_seconds() // 60)) <= 20):
                 badge, pill_cls = f"{'📌 PINNED — ' if is_pinned else '🧊 '}{rb_tag} THETA @{last_ts.strftime('%H:%M')}", "pill-blue"
                 act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "STRANGLE", ann_iv)
@@ -380,16 +406,13 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
                 sl_hit = up_hit or dn_hit
                 if is_pinned and up_hit and up_lbl: badge, pill_cls = f"{up_lbl} ({rb_high:.2f})", up_cls
                 elif is_pinned and dn_hit and dn_lbl: badge, pill_cls = f"{dn_lbl} ({rb_low:.2f})", dn_cls
-                card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": base_score, "sl_alert": (is_pinned and sl_hit)})
-                sell_traps.append(card)
+                sell_traps.append(dict(card, badge=badge, pill_cls=pill_cls, action=act, px_plan=px_plan, score=base_score, sl_alert=(is_pinned and sl_hit)))
             elif is_custom:
-                card.update({"badge": f"⏳ {rb_tag} WAITING FOR CRITERIA", "pill_cls": "pill-blue", "action": "INSIDE RANGE / NO ALIGNMENT", "px_plan": f"Breakout > {rb_high:.2f} / < {rb_low:.2f}", "score": base_score})
-                buy_breakouts.append(card)
+                buy_breakouts.append(dict(card, badge=f"⏳ {rb_tag} WAITING FOR CRITERIA", pill_cls="pill-blue", action="INSIDE RANGE / NO ALIGNMENT", px_plan=f"Breakout > {rb_high:.2f} / < {rb_low:.2f}", score=base_score))
         except Exception: continue
     sell_traps.sort(key=lambda x: (x["score"], abs(x["pct"])), reverse=True)
     buy_breakouts.sort(key=lambda x: (x["score"], abs(x["pct"])), reverse=True)
     return sell_traps[:5], buy_breakouts[:5]
-
 
 
 
@@ -428,8 +451,14 @@ sl_px  = round(entry_prem + pts_sl, 2) if trade_side == "SELL OPT" else max(0.05
 st.markdown(f"<div class='calc-bar'><span>🎯 <b>1-LOT DISCIPLINE ({trade_side} | Qty {lot_qty} @ ₹{entry_prem:.2f}):</b></span><span style='color:#38BDF8;'>🛡️ When @ <b>₹{be_px:.2f}</b> (+₹1k) → Set SL @ <b>₹{entry_prem:.2f}</b></span><span style='color:#00E676;'>💰 Book ₹2,500 Goal @ <b>₹{tgt_px:.2f}</b></span><span style='color:#FF5252;'>🚨 Hard Max SL @ <b>₹{sl_px:.2f}</b> (-₹1.5k)</span><span style='color:#FFB74D;'>📌 Rule: <b>Max 2 Trades/Day</b></span></div>", unsafe_allow_html=True)
 
 if gainers_5 or losers_5:
-    g_str, l_str = " • ".join(f"{x['sym']} ({x['pct']:+.2f}%)" for x in gainers_5) or "—", " • ".join(f"{x['sym']} ({x['pct']:+.2f}%)" for x in losers_5) or "—"
-    st.markdown(f"<div style='font-size:11px; background:#0F172A; border:1px solid #1E293B; border-radius:6px; padding:4px 10px; margin-bottom:6px; display:flex; justify-content:space-between;'><span style='color:#00E676;'>🔥 <b>Live F&O Top 5 Gainers:</b> {g_str}</span><span style='color:#FF5252;'>❄️ <b>Live F&O Top 5 Losers:</b> {l_str}</span></div>", unsafe_allow_html=True)
+    g_str = " • ".join(f"{x['sym']} ({x['pct']:+.2f}%)" for x in gainers_5) or "—"
+    l_str = " • ".join(f"{x['sym']} ({x['pct']:+.2f}%)" for x in losers_5) or "—"
+    strip_html = (
+        "<div style='font-size:11px; background:#0F172A; border:1px solid #1E293B; border-radius:6px; padding:4px 10px; margin-bottom:6px; display:flex; justify-content:space-between;'>"
+        f"<span style='color:#00E676;'>🔥 <b>Live F&O Top 5 Gainers:</b> {g_str}</span>"
+        f"<span style='color:#FF5252;'>❄️ <b>Live F&O Top 5 Losers:</b> {l_str}</span></div>"
+    )
+    st.markdown(strip_html, unsafe_allow_html=True)
 
 if auto_refresh and not replay_today: enable_auto_refresh(60)
 
@@ -439,6 +468,10 @@ target_pool = sorted(list((LOW_MARGIN_FNO if low_margin_only else set(FNO_UNIVER
 with st.spinner("Scanning NSE (Core + Auto & Custom Daily Movers), MCX & Calculating Option Strikes..."):
     top_sell, top_buy = scan_option_setups(target_pool, session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=nse_pinned, replay_today=replay_today, custom_list=custom_movers)
     mcx_items = scan_mcx_commodities(session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=pinned_trades)
+
+
+
+
 
 if "seen_alerts" not in st.session_state: st.session_state.seen_alerts = set()
 actionable = [x for x in (top_sell + top_buy + mcx_items) if "INSIDE RANGE" not in x["badge"] and "STALE" not in x["badge"] and "WAITING" not in x["badge"] and "NO TRIGGER" not in x["badge"]]
@@ -468,7 +501,20 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str, def
             tv_url = f"https://tradingview.com{tv_sym}"
             card_border = "#FF1744" if item.get("sl_alert") else border_col
             mover_badge = " 🔥" if (item["symbol"] in mover_syms or item["symbol"] in custom_movers) else ""
-            st.markdown(f"<div class='mk-card' style='border-top: 2px solid {card_border};'><div style='display:flex; justify-content:space-between; align-items:center;'><a href='{tv_url}' target='_blank' style='text-decoration:none;'><span class='mk-sym'>{item['symbol']}{mover_badge} ↗</span></a><span class='{pct_cls}'>{item['pct']:+.2f}%</span></div><div class='mk-ltp'>{curr}{item['ltp']:,.2f}</div><div class='mk-meta'>{item['rb_tag']}: <b>{item['rb_low']:.2f}–{item['rb_high']:.2f}</b></div><div class='mk-meta'>5EMA: <b>{item['ema5']:.2f}</b> | ST: <b>{item['st']:.2f}{st_arrow}</b></div><div class='track-bar'><div style='width:8px; height:8px; border-radius:50%; background:{dot_col}; position:absolute; top:-2px; left:{item['pos']}%; box-shadow:0 0 7px {dot_col};'></div></div><div><span class='{item['pill_cls']}'>{item['badge']}</span></div><div class='mk-strike'>{item['action']}</div><div class='mk-optpx'>{item['px_plan']}</div></div>", unsafe_allow_html=True)
+            card_html = (
+                f"<div class='mk-card' style='border-top: 2px solid {card_border};'>"
+                f"<div style='display:flex; justify-content:space-between; align-items:center;'>"
+                f"<a href='{tv_url}' target='_blank' style='text-decoration:none;'><span class='mk-sym'>{item['symbol']}{mover_badge} ↗</span></a>"
+                f"<span class='{pct_cls}'>{item['pct']:+.2f}%</span></div>"
+                f"<div class='mk-ltp'>{curr}{item['ltp']:,.2f}</div>"
+                f"<div class='mk-meta'>{item['rb_tag']}: <b>{item['rb_low']:.2f}–{item['rb_high']:.2f}</b></div>"
+                f"<div class='mk-meta'>5EMA: <b>{item['ema5']:.2f}</b> | ST: <b>{item['st']:.2f}{st_arrow}</b></div>"
+                f"<div class='track-bar'><div style='width:8px; height:8px; border-radius:50%; background:{dot_col}; position:absolute; top:-2px; left:{item['pos']}%; box-shadow:0 0 7px {dot_col};'></div></div>"
+                f"<div><span class='{item['pill_cls']}'>{item['badge']}</span></div>"
+                f"<div class='mk-strike'>{item['action']}</div>"
+                f"<div class='mk-optpx'>{item['px_plan']}</div></div>"
+            )
+            st.markdown(card_html, unsafe_allow_html=True)
 
 mode_lbl = "📜 TODAY'S REPLAY" if replay_today else "Fresh <20m + Pinned SL Guard"
 render_row(f"<div class='sec-hdr-sell'>🪤 Top 5 NSE Option Selling & Trap Setups ({mode_lbl})</div>", top_sell, "#FFB74D", "#FFB74D")
