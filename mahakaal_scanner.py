@@ -268,6 +268,7 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
     max_nse_age_mins = 9999 if replay_today else 20
 
 
+
     for sym in symbols:
         try:
             df = raw[f"{sym}.NS"].dropna().copy()
