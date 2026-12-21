@@ -162,8 +162,8 @@ def calc_supertrend(df: pd.DataFrame, period: int = 14, mult: float = 2.2):
     hl2 = (df['high'] + df['low']) / 2.0
     tr = np.maximum(df['high'] - df['low'], np.maximum(abs(df['high'] - df['close'].shift(1)), abs(df['low'] - df['close'].shift(1))))
     atr = tr.ewm(alpha=1.0 / period, adjust=False).mean()
-    upper = (hl2 + mult * atr).to_numpy()
-    lower = (hl2 - mult * atr).to_numpy()
+    upper = (hl2 + mult * atr).to_numpy().copy()
+    lower = (hl2 - mult * atr).to_numpy().copy()
     close = df['close'].to_numpy()
     st_val = np.zeros(len(df))
     direction = np.ones(len(df))
@@ -274,8 +274,8 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 
             if sl_alert and sl_lbl:
                 badge, pill_cls = sl_lbl, sl_cls
             mcx_cards.append({"symbol": comm["name"], "tv": comm["tv"], "unit": comm["unit"], "ltp": ltp, "pct": pct_chg, "rb_high": rb_high, "rb_low": rb_low, "rb_tag": rb_tag, "st": round(st_lvl, 2), "st_dir": st_dir, "ema5": ema5, "pos": pos_pct, "badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "sl_alert": sl_alert})
-        except Exception as e:
-            st.warning(f"MCX {comm['name']}: {e}")
+        except Exception:
+            continue
     return mcx_cards
 
 def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_buf: float = 0.20, active_watchlist: list = None):
@@ -345,48 +345,6 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
 
 
 
-            elif rb_low < ltp < rb_high and (is_pinned or (len(post_rb) >= 4 and dist_high >= cushion and dist_low >= cushion)):
-                t_str = post_rb.index[-1].strftime("%H:%M")
-                badge, pill_cls = f"🧊 {rb_tag} THETA @{t_str}", "pill-blue"
-                act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "STRANGLE", ann_iv)
-                up_lbl, up_cls, up_hit = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
-                dn_lbl, dn_cls, dn_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
-                sl_hit = up_hit or dn_hit
-                if is_pinned and up_hit and up_lbl:
-                    badge, pill_cls = f"{up_lbl} ({rb_high:.2f})", up_cls
-                elif is_pinned and dn_hit and dn_lbl:
-                    badge, pill_cls = f"{dn_lbl} ({rb_low:.2f})", dn_cls
-                card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": 10 if is_pinned else 2, "sl_alert": (is_pinned and sl_hit)})
-                sell_traps.append(card)
-
-            elif ltp > rb_high and (is_pinned or (st_dir == 1 and ltp > ema5 and dist_low >= cushion)) and len(bull_poke_bars) >= 2:
-                if round((ltp - rb_high) / rb_rng, 2) <= 1.6 or is_pinned:
-                    t_str = bull_poke_bars.index[1].strftime("%H:%M")
-                    badge, pill_cls = f"🚀 BUY CE @{t_str}", "pill-bull"
-                    act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "BUY_CE", ann_iv)
-                    sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
-                    if is_pinned and sl_hit and sl_lbl:
-                        badge, pill_cls = f"{sl_lbl} ({rb_low:.2f})", sl_cls
-                    card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": 10 if is_pinned else 3, "sl_alert": (is_pinned and sl_hit)})
-                    buy_breakouts.append(card)
-
-            elif ltp < rb_low and (is_pinned or (st_dir == -1 and ltp < ema5 and dist_high >= cushion)) and len(bear_poke_bars) >= 2:
-                if round((rb_low - ltp) / rb_rng, 2) <= 1.6 or is_pinned:
-                    t_str = bear_poke_bars.index[1].strftime("%H:%M")
-                    badge, pill_cls = f"🔻 BUY PE @{t_str}", "pill-bear"
-                    act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "BUY_PE", ann_iv)
-                    sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
-                    if is_pinned and sl_hit and sl_lbl:
-                        badge, pill_cls = f"{sl_lbl} ({rb_high:.2f})", sl_cls
-                    card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": 10 if is_pinned else 3, "sl_alert": (is_pinned and sl_hit)})
-                    buy_breakouts.append(card)
-        except Exception:
-            continue
-
-    sell_traps.sort(key=lambda x: (x["score"], abs(x["pct"])), reverse=True)
-    buy_breakouts.sort(key=lambda x: (x["score"], abs(x["pct"])), reverse=True)
-    return sell_traps[:5], buy_breakouts[:5]
-
 h1, h2, h3, h4, h5, h6 = st.columns([1.9, 1.1, 1.0, 0.9, 0.9, 0.5])
 with h1: st.markdown("<div style='font-size:16px; font-weight:800; color:#F8FAFC; padding-top:4px;'>⚡ MAHAKAAL | NSE & MCX Radar</div>", unsafe_allow_html=True)
 with h2: sess_mode = st.selectbox("Session", ["Auto (Full Day)", "Session 1 (Morning)", "Session 2 (Afternoon)"], index=0, label_visibility="collapsed")
@@ -444,12 +402,13 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str, def
             curr = item.get("unit", default_curr)
             tv_sym = item.get("tv", f"NSE%3A{item['symbol']}")
             tv_url = f"https://tradingview.com{tv_sym}"
-
             card_border = "#FF1744" if item.get("sl_alert") else border_col
             st.markdown(f"<div class='mk-card' style='border-top: 2px solid {card_border};'><div style='display:flex; justify-content:space-between; align-items:center;'><a href='{tv_url}' target='_blank' style='text-decoration:none;'><span class='mk-sym'>{item['symbol']} ↗</span></a><span class='{pct_cls}'>{item['pct']:+.2f}%</span></div><div class='mk-ltp'>{curr}{item['ltp']:,.2f}</div><div class='mk-meta'>{item['rb_tag']}: <b>{item['rb_low']:.2f}–{item['rb_high']:.2f}</b></div><div class='mk-meta'>5EMA: <b>{item['ema5']:.2f}</b> | ST: <b>{item['st']:.2f}{st_arrow}</b></div><div class='track-bar'><div style='width:8px; height:8px; border-radius:50%; background:{dot_col}; position:absolute; top:-2px; left:{item['pos']}%; box-shadow:0 0 7px {dot_col};'></div></div><div><span class='{item['pill_cls']}'>{item['badge']}</span></div><div class='mk-strike'>{item['action']}</div><div class='mk-optpx'>{item['px_plan']}</div></div>", unsafe_allow_html=True)
 
 render_row("<div class='sec-hdr-sell'>🪤 Top 5 NSE Option Selling & Trap Setups (Exact Strike + Option Target/SL)</div>", top_sell, "#FFB74D", "#FFB74D")
 render_row("<div class='sec-hdr-buy'>🚀 Top 5 NSE Selective Option Buying Setups (Exact Strike + Option Target/SL)</div>", top_buy, "#00E676", "#00E676")
 render_row("<div class='sec-hdr-mcx'>🛢️ MCX Commodity Live Radar (30m Red Bar • 09:00 & 17:00 IST)</div>", mcx_items, "#38BDF8", "#38BDF8", "$")
+
+
 
 
