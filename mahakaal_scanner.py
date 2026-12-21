@@ -260,12 +260,13 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 
 
 
 
-def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_buf: float = 0.20, active_watchlist: list = None):
+def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_buf: float = 0.20, active_watchlist: list = None, replay_today: bool = False):
     raw = yf.download([f"{s}.NS" for s in symbols], period="5d", interval="5m", group_by="ticker", progress=False, threads=True)
     sell_traps, buy_breakouts = [], []
     active_watchlist = active_watchlist or []
     now_ist = datetime.now(IST)
-    max_nse_age_mins = 20
+    max_nse_age_mins = 9999 if replay_today else 20
+
 
     for sym in symbols:
         try:
@@ -367,14 +368,16 @@ gainers_5, losers_5 = get_live_fno_movers()
 mover_syms = [x["sym"] for x in (gainers_5 + losers_5)]
 all_selectable = sorted(list(set(PIN_OPTIONS) | set(mover_syms)))
 
-h1, h2, h3, h4, h5, h6 = st.columns([1.9, 1.1, 1.0, 0.9, 0.9, 0.5])
-with h1: st.markdown("<div style='font-size:16px; font-weight:800; color:#F8FAFC; padding-top:4px;'>⚡ MAHAKAAL | NSE & MCX Radar</div>", unsafe_allow_html=True)
+h1, h2, h3, h4, h5, h6, h7 = st.columns([1.7, 1.0, 0.9, 0.9, 0.85, 0.85, 0.45])
+with h1: st.markdown("<div style='font-size:16px; font-weight:800; color:#F8FAFC; padding-top:4px;'>⚡ MAHAKAAL | NSE & MCX</div>", unsafe_allow_html=True)
 with h2: sess_mode = st.selectbox("Session", ["Auto (Full Day)", "Session 1 (Morning)", "Session 2 (Afternoon)"], index=0, label_visibility="collapsed")
 with h3: low_margin_only = st.checkbox("💰 Low-Margin", value=True)
-with h4: auto_refresh = st.checkbox("⏱️ 60s Auto", value=False)
-with h5: sound_on = st.checkbox("🗣️ Voice Alert", value=True)
-with h6:
+with h4: replay_today = st.checkbox("📜 Day Replay", value=False, help="Show all setups from today's session")
+with h5: auto_refresh = st.checkbox("⏱️ 60s Auto", value=False)
+with h6: sound_on = st.checkbox("🗣️ Voice Alert", value=True)
+with h7:
     if st.button("🔄", use_container_width=True, help="Scan Now"): st.rerun()
+
 
 w1, w2, w3, w4, w5 = st.columns([2.2, 0.8, 0.8, 0.9, 0.8])
 with w1: pinned_trades = st.multiselect("Pin Open Trades", options=all_selectable, default=[], placeholder="📌 Pin active trade(s) to lock SL Guard...", label_visibility="collapsed")
