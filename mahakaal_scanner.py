@@ -9,7 +9,6 @@ from datetime import datetime, time as dtime
 from zoneinfo import ZoneInfo
 
 IST = ZoneInfo("Asia/Kolkata")
-
 st.set_page_config(page_title="MAHAKAAL | NSE & MCX 1-Lot Seller Radar", layout="wide", initial_sidebar_state="collapsed")
 
 st.markdown("""
@@ -38,18 +37,12 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 LOW_MARGIN_FNO = {"AXISBANK", "SBIN", "ICICIBANK", "HINDALCO", "VEDL", "TATAMOTORS", "DLF", "TECHM", "WIPRO", "BPCL", "BEL", "IRCTC", "RVNL", "ITC", "NTPC", "POWERGRID", "COALINDIA", "NATIONALUM", "BANKBARODA", "CANBK"}
-
 FNO_UNIVERSE = sorted(list(LOW_MARGIN_FNO | {"RELIANCE", "TCS", "INFY", "HDFCBANK", "KOTAKBANK", "BAJFINANCE", "BAJAJFINSV", "LT", "SUNPHARMA", "CIPLA", "DRREDDY", "DIVISLAB", "LUPIN", "M&M", "MARUTI", "BAJAJ-AUTO", "EICHERMOT", "HEROMOTOCO", "TVSMOTOR", "ASIANPAINT", "TITAN", "ULTRACEMCO", "GRASIM", "AMBUJACEM", "HCLTECH", "LTIM", "PERSISTENT", "COFORGE", "ADANIENT", "ADANIPORTS", "JSWSTEEL", "BHARTIARTL", "GODREJPROP", "OBEROIRLTY", "LODHA", "AUBANK", "INDUSINDBK", "BSE", "CDSL", "MCX", "ANGELONE", "DIXON", "TRENT", "HAL", "MAZDOCK", "INDIGO", "POLICYBZR", "PAYTM", "CHOLAFIN", "SHRIRAMFIN", "MUTHOOTFIN", "PFC", "RECLTD", "POLYCAB", "HAVELLS", "VOLTAS", "BLUESTARCO", "SIEMENS", "ABB", "CUMMINSIND", "BHARATFORG"}))
-
 FULL_FNO_EXTRA = ["AARTIIND", "ABCAPITAL", "ABFRL", "ACC", "ALKEM", "ALOKINDS", "AMARAJABAT", "APOLLOHOSP", "APOLLOTYRE", "ASHOKLEY", "ASTRAL", "ATUL", "AUROPHARMA", "BALKRISIND", "BALRAMCHIN", "BANDHANBNK", "BATAINDIA", "BERGEPAINT", "BHARATFORG", "BHEL", "BIOCON", "BOSCHLTD", "BRITANNIA", "CANFINHOME", "CHAMBLFERT", "CHOLAFIN", "COLPAL", "CONCOR", "COROMANDEL", "CROMPTON", "CUB", "DABUR", "DALBHARAT", "DEEPAKNTR", "DELHIVERY", "DIVISLAB", "DIXON", "DLF", "DRREDDY", "ESCORTS", "EXIDEIND", "FEDERALBNK", "GAIL", "GLENMARK", "GMRINFRA", "GNFC", "GODREJCP", "GRANULES", "GUJGASLTD", "HAL", "HDFCAMC", "HDFCLIFE", "HINDCOPPER", "HINDPETRO", "HINDUNILVR", "HONAUT", "ICICIGI", "ICICIPRULI", "IDEA", "IDFCFIRSTB", "IEX", "IGL", "INDHOTEL", "INDIACEM", "INDIAMART", "INDUSTOWER", "INTELLECT", "IOC", "IPCALAB", "IRCTC", "JINDALSTEL", "JKCEMENT", "JUBLFOOD", "KALYANKJIL", "KEI", "KPITTECH", "L&TFH", "LALPATHLAB", "LAURUSLABS", "LICHSGFIN", "LICI", "LTTS", "M&MFIN", "MANAPPURAM", "MARICO", "MAXHEALTH", "METROPOLIS", "MFSL", "MGL", "MOTHERSON", "MPHASIS", "MRF", "NAUKRI", "NAVINFLUOR", "NESTLEIND", "NMDC", "OBEROIRLTY", "OFSS", "ONGC", "PAGEIND", "PEL", "PETRONET", "PIDILITIND", "PIIND", "PNB", "POLYCAB", "POONAWALLA", "PVRINOX", "RAMCOCEM", "RBLBANK", "SAIL", "SBICARD", "SBILIFE", "SHREECEM", "SJVN", "SONACOMS", "SRF", "STARHEALTH", "SUPREMEIND", "SYNGENE", "TATACHEM", "TATACOMM", "TATACONSUM", "TATAELXSI", "TATAPOWER", "TATASTEEL", "TORNTPHARM", "TORNTPOWER", "TRENT", "UBL", "UNIONBANK", "UNITDSPR", "UPL", "VBL", "YESBANK", "ZEEL", "ZOMATO", "ZYDUSLIFE"]
-
-MCX_COMMODITIES = [
-    {"name": "GOLD MINI",   "yf": "GC=F", "tv": "MCX%3AGOLDM1%21",      "unit": "$"},
-    {"name": "CRUDE OIL",   "yf": "CL=F", "tv": "MCX%3ACRUDEOIL1%21",   "unit": "$"},
-    {"name": "NATURAL GAS", "yf": "NG=F", "tv": "MCX%3ANATURALGAS1%21", "unit": "$"}
-]
-
+MCX_COMMODITIES = [{"name": "GOLD MINI", "yf": "GC=F", "tv": "MCX%3AGOLDM1%21", "unit": "$"}, {"name": "CRUDE OIL", "yf": "CL=F", "tv": "MCX%3ACRUDEOIL1%21", "unit": "$"}, {"name": "NATURAL GAS", "yf": "NG=F", "tv": "MCX%3ANATURALGAS1%21", "unit": "$"}]
 PIN_OPTIONS = sorted(list({"GOLD MINI", "CRUDE OIL", "NATURAL GAS"} | set(FNO_UNIVERSE) | set(FULL_FNO_EXTRA)))
+
+
 
 def get_nse_strike_step(spot: float) -> float:
     if spot < 400: return 2.5
@@ -60,41 +53,35 @@ def get_nse_strike_step(spot: float) -> float:
     return 100.0
 
 def bs_option_price(spot: float, strike: float, opt_type: str, iv: float, days_to_exp: float = 10.0) -> float:
-    t = max(0.5, days_to_exp) / 365.0
-    sigma = max(0.16, min(0.55, iv))
-    r = 0.065
+    t, sigma, r = max(0.5, days_to_exp) / 365.0, max(0.16, min(0.55, iv)), 0.065
     d1 = (math.log(spot / strike) + (r + 0.5 * sigma * sigma) * t) / (sigma * math.sqrt(t))
     d2 = d1 - sigma * math.sqrt(t)
     nd1, nd2 = 0.5 * (1.0 + math.erf(d1 / math.sqrt(2.0))), 0.5 * (1.0 + math.erf(d2 / math.sqrt(2.0)))
     px = (spot * nd1 - strike * math.exp(-r * t) * nd2) if opt_type == "CE" else (strike * math.exp(-r * t) * (1.0 - nd2) - spot * (1.0 - nd1))
     return max(0.50, round(px, 2))
 
-
-
 def build_option_plan(spot: float, rb_high: float, rb_low: float, rb_rng: float, trade_action: str, ann_iv: float):
-    step = get_nse_strike_step(spot)
-    now = datetime.now(IST)
+    step, now = get_nse_strike_step(spot), datetime.now(IST)
     days_left = max(2.0, float(29 - now.day) if now.day < 28 else 25.0)
     if trade_action == "SELL_CE":
         strike = math.ceil(max(rb_high + (rb_rng * 2.0), spot * 1.015) / step) * step
-        opt_entry, opt_tgt, opt_sl = bs_option_price(spot, strike, "CE", ann_iv, days_left), bs_option_price(rb_low - rb_rng, strike, "CE", ann_iv, max(1.0, days_left - 0.5)), bs_option_price(rb_high, strike, "CE", ann_iv, days_left)
-        return f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{opt_entry:.1f}", f"Opt Tgt: ₹{opt_tgt:.1f} | Opt SL: ₹{opt_sl:.1f} (Spot SL > {rb_high:.2f})"
+        e, t, s = bs_option_price(spot, strike, "CE", ann_iv, days_left), bs_option_price(rb_low - rb_rng, strike, "CE", ann_iv, max(1.0, days_left - 0.5)), bs_option_price(rb_high, strike, "CE", ann_iv, days_left)
+        return f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{e:.1f}", f"Opt Tgt: ₹{t:.1f} | Opt SL: ₹{s:.1f} (Spot SL > {rb_high:.2f})"
     elif trade_action == "SELL_PE":
         strike = math.floor(min(rb_low - (rb_rng * 2.0), spot * 0.985) / step) * step
-        opt_entry, opt_tgt, opt_sl = bs_option_price(spot, strike, "PE", ann_iv, days_left), bs_option_price(rb_high + rb_rng, strike, "PE", ann_iv, max(1.0, days_left - 0.5)), bs_option_price(rb_low, strike, "PE", ann_iv, days_left)
-        return f"SELL {int(strike) if strike.is_integer() else strike} PE @ ~₹{opt_entry:.1f}", f"Opt Tgt: ₹{opt_tgt:.1f} | Opt SL: ₹{opt_sl:.1f} (Spot SL < {rb_low:.2f})"
+        e, t, s = bs_option_price(spot, strike, "PE", ann_iv, days_left), bs_option_price(rb_high + rb_rng, strike, "PE", ann_iv, max(1.0, days_left - 0.5)), bs_option_price(rb_low, strike, "PE", ann_iv, days_left)
+        return f"SELL {int(strike) if strike.is_integer() else strike} PE @ ~₹{e:.1f}", f"Opt Tgt: ₹{t:.1f} | Opt SL: ₹{s:.1f} (Spot SL < {rb_low:.2f})"
     elif trade_action == "BUY_CE":
         strike = math.floor(spot / step) * step
-        opt_entry, opt_tgt, opt_sl = bs_option_price(spot, strike, "CE", ann_iv, days_left), bs_option_price(rb_high + (rb_rng * 2.0), strike, "CE", ann_iv, days_left), bs_option_price(rb_low, strike, "CE", ann_iv, days_left)
-        return f"BUY {int(strike) if strike.is_integer() else strike} CE @ ~₹{opt_entry:.1f}", f"Opt Tgt: ₹{opt_tgt:.1f} | Opt SL: ₹{opt_sl:.1f} (Spot SL < {rb_low:.2f})"
+        e, t, s = bs_option_price(spot, strike, "CE", ann_iv, days_left), bs_option_price(rb_high + (rb_rng * 2.0), strike, "CE", ann_iv, days_left), bs_option_price(rb_low, strike, "CE", ann_iv, days_left)
+        return f"BUY {int(strike) if strike.is_integer() else strike} CE @ ~₹{e:.1f}", f"Opt Tgt: ₹{t:.1f} | Opt SL: ₹{s:.1f} (Spot SL < {rb_low:.2f})"
     elif trade_action == "BUY_PE":
         strike = math.ceil(spot / step) * step
-        opt_entry, opt_tgt, opt_sl = bs_option_price(spot, strike, "PE", ann_iv, days_left), bs_option_price(rb_low - (rb_rng * 2.0), strike, "PE", ann_iv, days_left), bs_option_price(rb_high, strike, "PE", ann_iv, days_left)
-        return f"BUY {int(strike) if strike.is_integer() else strike} PE @ ~₹{opt_entry:.1f}", f"Opt Tgt: ₹{opt_tgt:.1f} | Opt SL: ₹{opt_sl:.1f} (Spot SL > {rb_high:.2f})"
-    else:
-        ce_k, pe_k = math.ceil(max(rb_high + rb_rng * 2.0, spot * 1.018) / step) * step, math.floor(min(rb_low - rb_rng * 2.0, spot * 0.982) / step) * step
-        ce_px, pe_px = bs_option_price(spot, ce_k, "CE", ann_iv, days_left), bs_option_price(spot, pe_k, "PE", ann_iv, days_left)
-        return f"SELL {int(ce_k)} CE (~₹{ce_px:.1f}) / {int(pe_k)} PE (~₹{pe_px:.1f})", f"Total Credit: ~₹{ce_px + pe_px:.1f} | Exit if RB breaks"
+        e, t, s = bs_option_price(spot, strike, "PE", ann_iv, days_left), bs_option_price(rb_low - (rb_rng * 2.0), strike, "PE", ann_iv, days_left), bs_option_price(rb_high, strike, "PE", ann_iv, days_left)
+        return f"BUY {int(strike) if strike.is_integer() else strike} PE @ ~₹{e:.1f}", f"Opt Tgt: ₹{t:.1f} | Opt SL: ₹{s:.1f} (Spot SL > {rb_high:.2f})"
+    ce_k, pe_k = math.ceil(max(rb_high + rb_rng * 2.0, spot * 1.018) / step) * step, math.floor(min(rb_low - rb_rng * 2.0, spot * 0.982) / step) * step
+    ce_px, pe_px = bs_option_price(spot, ce_k, "CE", ann_iv, days_left), bs_option_price(spot, pe_k, "PE", ann_iv, days_left)
+    return f"SELL {int(ce_k)} CE (~₹{ce_px:.1f}) / {int(pe_k)} PE (~₹{pe_px:.1f})", f"Total Credit: ~₹{ce_px + pe_px:.1f} | Exit if RB breaks"
 
 def play_voice_alert(spoken_text: str, is_sl_alarm: bool = False):
     safe_msg = spoken_text.replace('"', '').replace("'", "")
@@ -109,9 +96,7 @@ def calc_supertrend(df: pd.DataFrame, period: int = 14, mult: float = 2.2):
     hl2 = (df['high'] + df['low']) / 2.0
     tr = np.maximum(df['high'] - df['low'], np.maximum(abs(df['high'] - df['close'].shift(1)), abs(df['low'] - df['close'].shift(1))))
     atr = tr.ewm(alpha=1.0 / period, adjust=False).mean()
-    upper = (hl2 + mult * atr).to_numpy().copy()
-    lower = (hl2 - mult * atr).to_numpy().copy()
-    close = df['close'].to_numpy()
+    upper, lower, close = (hl2 + mult * atr).to_numpy().copy(), (hl2 - mult * atr).to_numpy().copy(), df['close'].to_numpy()
     st_val, direction = np.zeros(len(df)), np.ones(len(df))
     for i in range(1, len(df)):
         if close[i] > upper[i - 1]: direction[i] = 1
@@ -121,8 +106,7 @@ def calc_supertrend(df: pd.DataFrame, period: int = 14, mult: float = 2.2):
             if direction[i] == 1 and lower[i] < lower[i - 1]: lower[i] = lower[i - 1]
             if direction[i] == -1 and upper[i] > upper[i - 1]: upper[i] = upper[i - 1]
         st_val[i] = lower[i] if direction[i] == 1 else upper[i]
-    ann_iv = float((atr.iloc[-1] / close[-1]) * math.sqrt(75 * 252))
-    return round(float(st_val[-1]), 2), int(direction[-1]), ann_iv
+    return round(float(st_val[-1]), 2), int(direction[-1]), float((atr.iloc[-1] / close[-1]) * math.sqrt(75 * 252))
 
 def get_session_rb(sub_df: pd.DataFrame):
     if len(sub_df) < 2: return None, None, -1
@@ -144,17 +128,15 @@ def evaluate_sl_status(ltp: float, sl_price: float, side: str, buffer_pct: float
 def get_live_fno_movers():
     try:
         base_url = "https://nseindia.com"
-        api_url = base_url + "/api/equity-stockIndices?index=SECURITIES%20IN%20F%26O"
-        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept": "application/json, text/plain, */*", "Referer": base_url + "/market-data/live-equity-market"}
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept": "application/json", "Referer": base_url + "/market-data/live-equity-market"}
         sess = requests.Session()
         sess.get(base_url, headers=headers, timeout=4)
-        data = sess.get(api_url, headers=headers, timeout=5).json().get("data", [])
-        stocks = [{"sym": item["symbol"], "pct": round(float(item.get("pChange", 0.0)), 2)} for item in data if item.get("symbol") and item.get("symbol") != "SECURITIES IN F&O"]
+        data = sess.get(base_url + "/api/equity-stockIndices?index=SECURITIES%20IN%20F%26O", headers=headers, timeout=5).json().get("data", [])
+        stocks = [{"sym": i["symbol"], "pct": round(float(i.get("pChange", 0.0)), 2)} for i in data if i.get("symbol") and i.get("symbol") != "SECURITIES IN F&O"]
         if len(stocks) >= 10:
             stocks.sort(key=lambda x: x["pct"], reverse=True)
             return [s for s in stocks[:5] if s["pct"] > 0], [s for s in reversed(stocks[-5:]) if s["pct"] < 0]
-    except Exception:
-        pass
+    except Exception: pass
     try:
         all_218 = sorted(list(set(FNO_UNIVERSE) | set(FULL_FNO_EXTRA)))
         df_1d = yf.download([f"{s}.NS" for s in all_218], period="2d", interval="1d", group_by="ticker", progress=False, threads=True)
@@ -167,15 +149,12 @@ def get_live_fno_movers():
             except Exception: continue
         movers.sort(key=lambda x: x["pct"], reverse=True)
         return [m for m in movers[:5] if m["pct"] > 0], [m for m in reversed(movers[-5:]) if m["pct"] < 0]
-    except Exception:
-        return [], []
+    except Exception: return [], []
 
 
 
 def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 0.20, active_watchlist: list = None):
-    mcx_cards = []
-    active_watchlist = active_watchlist or []
-    now_ist = datetime.now(IST)
+    mcx_cards, active_watchlist, now_ist = [], active_watchlist or [], datetime.now(IST)
     for comm in MCX_COMMODITIES:
         try:
             df = yf.download(comm["yf"], period="5d", interval="30m", progress=False)
@@ -201,11 +180,9 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 
                 rb_high, rb_low, rb_idx = get_session_rb(day_df)
                 active_df, rb_tag = day_df, "MCX (30m)"
             if rb_high is None: continue
-            df_st = df.rename(columns={"High": "high", "Low": "low", "Close": "close"})
-            st_lvl, st_dir, _ = calc_supertrend(df_st, 14, 2.2)
+            st_lvl, st_dir, _ = calc_supertrend(df.rename(columns={"High": "high", "Low": "low", "Close": "close"}), 14, 2.2)
             ema5 = round(float(day_df["Close"].ewm(span=5, adjust=False).mean().iloc[-1]), 2)
-            ltp = round(float(day_df["Close"].iloc[-1]), 2)
-            pct_chg = round(((ltp - prev_close) / prev_close) * 100, 2)
+            ltp, pct_chg = round(float(day_df["Close"].iloc[-1]), 2), round(((float(day_df["Close"].iloc[-1]) - prev_close) / prev_close) * 100, 2)
             rb_rng = max(0.01, round(rb_high - rb_low, 2))
             rb_mid = round(rb_low + (rb_rng * 0.5), 2)
             post_rb = active_df.iloc[rb_idx + 1:] if rb_idx + 1 < len(active_df) else active_df.iloc[-1:]
@@ -262,10 +239,7 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 
 
 def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_buf: float = 0.20, active_watchlist: list = None, replay_today: bool = False):
     raw = yf.download([f"{s}.NS" for s in symbols], period="5d", interval="5m", group_by="ticker", progress=False, threads=True)
-    sell_traps, buy_breakouts = [], []
-    active_watchlist = active_watchlist or []
-    now_ist = datetime.now(IST)
-    max_nse_age_mins = 20
+    sell_traps, buy_breakouts, active_watchlist, now_ist = [], [], active_watchlist or [], datetime.now(IST)
 
     for sym in symbols:
         try:
@@ -287,66 +261,53 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
             if rb_high is None: continue
 
             ltp, last_ts = round(float(day_df["Close"].iloc[-1]), 2), day_df.index[-1]
-            rb_rng = max(0.05, round(rb_high - rb_low, 2))
-            is_pinned = sym in active_watchlist
+            rb_rng, is_pinned = max(0.05, round(rb_high - rb_low, 2)), sym in active_watchlist
             if not is_pinned and (ltp < 350 or (rb_rng / ltp) * 100 < 0.25): continue
 
-            df_st = df.rename(columns={"High": "high", "Low": "low", "Close": "close"})
-            st_lvl, st_dir, ann_iv = calc_supertrend(df_st, 14, 2.2)
+            st_lvl, st_dir, ann_iv = calc_supertrend(df.rename(columns={"High": "high", "Low": "low", "Close": "close"}), 14, 2.2)
             ema5_series = day_df["Close"].ewm(span=5, adjust=False).mean()
-            ema5 = round(float(ema5_series.iloc[-1]), 2)
-            pct_chg = round(((ltp - prev_close) / prev_close) * 100, 2)
+            ema5, pct_chg = round(float(ema5_series.iloc[-1]), 2), round(((ltp - prev_close) / prev_close) * 100, 2)
             post_rb = active_df.iloc[rb_idx + 1:] if rb_idx + 1 < len(active_df) else active_df.iloc[-1:]
             day_rng = max(0.01, float(day_df["High"].max() - day_df["Low"].min()))
             pos_pct = min(94, max(4, int(((ltp - float(day_df["Low"].min())) / day_rng) * 100)))
             cushion = max(0.35, sl_buf + 0.15)
             card = {"symbol": sym, "ltp": ltp, "pct": pct_chg, "rb_high": rb_high, "rb_low": rb_low, "rb_tag": rb_tag, "st": round(st_lvl, 2), "st_dir": st_dir, "ema5": ema5, "pos": pos_pct, "sl_alert": False}
 
-            # --- DAY REPLAY MODE: Scan bar-by-bar through today's candles ---
             if replay_today:
                 poked_up, poked_dn = False, False
                 for ts, row in post_rb.iterrows():
-                    c_px, h_px, l_px = float(row["Close"]), float(row["High"]), float(row["Low"])
-                    c_ema5 = float(ema5_series.loc[ts])
+                    c_px, h_px, l_px, c_ema5 = float(row["Close"]), float(row["High"]), float(row["Low"]), float(ema5_series.loc[ts])
                     if h_px > rb_high: poked_up = True
                     if l_px < rb_low: poked_dn = True
                     after_bars = post_rb[post_rb.index > ts]
-
                     if poked_up and c_px < rb_high and c_px < c_ema5 and ((rb_high - c_px) / c_px * 100) >= cushion:
-                        hit_sl = not after_bars[after_bars["High"] >= rb_high].empty
-                        hit_tgt = not after_bars[after_bars["Low"] <= (rb_low - rb_rng)].empty
+                        hit_sl, hit_tgt = not after_bars[after_bars["High"] >= rb_high].empty, not after_bars[after_bars["Low"] <= (rb_low - rb_rng)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "SELL_CE", ann_iv)
                         card.update({"badge": f"🪤 {rb_tag} BULL TRAP @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-trap", "action": act, "px_plan": px_plan, "score": 3})
-                        sell_traps.append(card)
-                        break
+                        sell_traps.append(card); break
                     elif poked_dn and c_px > rb_low and c_px > c_ema5 and ((c_px - rb_low) / c_px * 100) >= cushion:
-                        hit_sl = not after_bars[after_bars["Low"] <= rb_low].empty
-                        hit_tgt = not after_bars[after_bars["High"] >= (rb_high + rb_rng)].empty
+                        hit_sl, hit_tgt = not after_bars[after_bars["Low"] <= rb_low].empty, not after_bars[after_bars["High"] >= (rb_high + rb_rng)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "SELL_PE", ann_iv)
                         card.update({"badge": f"🪤 {rb_tag} BEAR TRAP @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-trap", "action": act, "px_plan": px_plan, "score": 3})
-                        sell_traps.append(card)
-                        break
+                        sell_traps.append(card); break
                     elif c_px > rb_high and c_px > c_ema5 and ((c_px - rb_low) / c_px * 100) >= cushion:
-                        hit_sl = not after_bars[after_bars["Low"] <= rb_low].empty
-                        hit_tgt = not after_bars[after_bars["High"] >= (rb_high + rb_rng * 2)].empty
+                        hit_sl, hit_tgt = not after_bars[after_bars["Low"] <= rb_low].empty, not after_bars[after_bars["High"] >= (rb_high + rb_rng * 2)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "BUY_CE", ann_iv)
                         card.update({"badge": f"🚀 {rb_tag} BUY CE @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-bull", "action": act, "px_plan": px_plan, "score": 3})
-                        buy_breakouts.append(card)
-                        break
+                        buy_breakouts.append(card); break
                     elif c_px < rb_low and c_px < c_ema5 and ((rb_high - c_px) / c_px * 100) >= cushion:
-                        hit_sl = not after_bars[after_bars["High"] >= rb_high].empty
-                        hit_tgt = not after_bars[after_bars["Low"] <= (rb_low - rb_rng * 2)].empty
+                        hit_sl, hit_tgt = not after_bars[after_bars["High"] >= rb_high].empty, not after_bars[after_bars["Low"] <= (rb_low - rb_rng * 2)].empty
                         res = "❌ SL HIT" if hit_sl else ("✅ TARGET" if hit_tgt else "⏳ OPEN")
                         act, px_plan = build_option_plan(c_px, rb_high, rb_low, rb_rng, "BUY_PE", ann_iv)
                         card.update({"badge": f"🔻 {rb_tag} BUY PE @{ts.strftime('%H:%M')} • {res}", "pill_cls": "pill-sl-hit" if hit_sl else "pill-bear", "action": act, "px_plan": px_plan, "score": 3})
-                        buy_breakouts.append(card)
-                        break
+                        buy_breakouts.append(card); break
                 continue
 
-            # --- LIVE MODE: Fresh <20m setups + Pinned SL Guard ---
+
+
             bull_poke_bars, bear_poke_bars = post_rb[post_rb["High"] > rb_high], post_rb[post_rb["Low"] < rb_low]
             dist_high, dist_low = ((rb_high - ltp) / ltp) * 100, ((ltp - rb_low) / ltp) * 100
 
@@ -355,7 +316,7 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
                 conf_bars = after_poke[after_poke["Close"] < rb_high]
                 trig_ts = conf_bars.index[0] if not conf_bars.empty else bull_poke_bars.index[-1]
                 age_m = max(0, int((now_ist - trig_ts).total_seconds() // 60))
-                if not is_pinned and age_m > max_nse_age_mins: continue
+                if not is_pinned and age_m > 20: continue
                 badge, pill_cls = f"{'📌 ' if is_pinned else '🪤 '}{rb_tag} BULL TRAP @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-trap"
                 act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "SELL_CE", ann_iv)
                 sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
@@ -367,7 +328,7 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
                 conf_bars = after_poke[after_poke["Close"] > rb_low]
                 trig_ts = conf_bars.index[0] if not conf_bars.empty else bear_poke_bars.index[-1]
                 age_m = max(0, int((now_ist - trig_ts).total_seconds() // 60))
-                if not is_pinned and age_m > max_nse_age_mins: continue
+                if not is_pinned and age_m > 20: continue
                 badge, pill_cls = f"{'📌 ' if is_pinned else '🪤 '}{rb_tag} BEAR TRAP @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-trap"
                 act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "SELL_PE", ann_iv)
                 sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
@@ -377,12 +338,39 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
             elif ltp > rb_high and (is_pinned or (st_dir == 1 and ltp > ema5 and dist_low >= cushion)) and len(bull_poke_bars) >= 2:
                 trig_ts = bull_poke_bars.index[1]
                 age_m = max(0, int((now_ist - trig_ts).total_seconds() // 60))
-                if not is_pinned and age_m > max_nse_age_mins: continue
+                if not is_pinned and age_m > 20: continue
                 if round((ltp - rb_high) / rb_rng, 2) <= 1.6 or is_pinned:
                     badge, pill_cls = f"{'📌 ' if is_pinned else '🚀 '}BUY CE @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-bull"
                     act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "BUY_CE", ann_iv)
                     sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
-
+                    if is_pinned and sl_hit and sl_lbl: badge, pill_cls = f"{sl_lbl} ({rb_low:.2f})", sl_cls
+                    card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": 10 if is_pinned else 3, "sl_alert": (is_pinned and sl_hit)})
+                    buy_breakouts.append(card)
+            elif ltp < rb_low and (is_pinned or (st_dir == -1 and ltp < ema5 and dist_high >= cushion)) and len(bear_poke_bars) >= 2:
+                trig_ts = bear_poke_bars.index[1]
+                age_m = max(0, int((now_ist - trig_ts).total_seconds() // 60))
+                if not is_pinned and age_m > 20: continue
+                if round((rb_low - ltp) / rb_rng, 2) <= 1.6 or is_pinned:
+                    badge, pill_cls = f"{'📌 ' if is_pinned else '🔻 '}BUY PE @{trig_ts.strftime('%H:%M')} ({age_m}m ago)", "pill-bear"
+                    act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "BUY_PE", ann_iv)
+                    sl_lbl, sl_cls, sl_hit = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
+                    if is_pinned and sl_hit and sl_lbl: badge, pill_cls = f"{sl_lbl} ({rb_high:.2f})", sl_cls
+                    card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": 10 if is_pinned else 3, "sl_alert": (is_pinned and sl_hit)})
+                    buy_breakouts.append(card)
+            elif is_pinned or (rb_low < ltp < rb_high and len(post_rb) >= 4 and dist_high >= cushion and dist_low >= cushion and max(0, int((now_ist - last_ts).total_seconds() // 60)) <= 20):
+                badge, pill_cls = f"{'📌 PINNED — ' if is_pinned else '🧊 '}{rb_tag} THETA @{last_ts.strftime('%H:%M')}", "pill-blue"
+                act, px_plan = build_option_plan(ltp, rb_high, rb_low, rb_rng, "STRANGLE", ann_iv)
+                up_lbl, up_cls, up_hit = evaluate_sl_status(ltp, rb_high, "UPPER_SL", sl_buf)
+                dn_lbl, dn_cls, dn_hit = evaluate_sl_status(ltp, rb_low, "LOWER_SL", sl_buf)
+                sl_hit = up_hit or dn_hit
+                if is_pinned and up_hit and up_lbl: badge, pill_cls = f"{up_lbl} ({rb_high:.2f})", up_cls
+                elif is_pinned and dn_hit and dn_lbl: badge, pill_cls = f"{dn_lbl} ({rb_low:.2f})", dn_cls
+                card.update({"badge": badge, "pill_cls": pill_cls, "action": act, "px_plan": px_plan, "score": 10 if is_pinned else 2, "sl_alert": (is_pinned and sl_hit)})
+                sell_traps.append(card)
+        except Exception: continue
+    sell_traps.sort(key=lambda x: (x["score"], abs(x["pct"])), reverse=True)
+    buy_breakouts.sort(key=lambda x: (x["score"], abs(x["pct"])), reverse=True)
+    return sell_traps[:5], buy_breakouts[:5]
 
 
 
@@ -394,12 +382,11 @@ h1, h2, h3, h4, h5, h6, h7 = st.columns([1.7, 1.0, 0.9, 0.9, 0.85, 0.85, 0.45])
 with h1: st.markdown("<div style='font-size:16px; font-weight:800; color:#F8FAFC; padding-top:4px;'>⚡ MAHAKAAL | NSE & MCX</div>", unsafe_allow_html=True)
 with h2: sess_mode = st.selectbox("Session", ["Auto (Full Day)", "Session 1 (Morning)", "Session 2 (Afternoon)"], index=0, label_visibility="collapsed")
 with h3: low_margin_only = st.checkbox("💰 Low-Margin", value=True)
-with h4: replay_today = st.checkbox("📜 Day Replay", value=False, help="Show all setups from today's session")
+with h4: replay_today = st.checkbox("📜 Day Replay", value=False, help="Replay today's intraday signals & outcomes")
 with h5: auto_refresh = st.checkbox("⏱️ 60s Auto", value=False)
 with h6: sound_on = st.checkbox("🗣️ Voice Alert", value=True)
 with h7:
     if st.button("🔄", use_container_width=True, help="Scan Now"): st.rerun()
-
 
 w1, w2, w3, w4, w5 = st.columns([2.2, 0.8, 0.8, 0.9, 0.8])
 with w1: pinned_trades = st.multiselect("Pin Open Trades", options=all_selectable, default=[], placeholder="📌 Pin active trade(s) to lock SL Guard...", label_visibility="collapsed")
@@ -416,25 +403,23 @@ sl_px  = round(entry_prem + pts_sl, 2) if trade_side == "SELL OPT" else max(0.05
 st.markdown(f"<div class='calc-bar'><span>🎯 <b>1-LOT DISCIPLINE ({trade_side} | Qty {lot_qty} @ ₹{entry_prem:.2f}):</b></span><span style='color:#38BDF8;'>🛡️ When @ <b>₹{be_px:.2f}</b> (+₹1k) → Set SL @ <b>₹{entry_prem:.2f}</b></span><span style='color:#00E676;'>💰 Book ₹2,500 Goal @ <b>₹{tgt_px:.2f}</b></span><span style='color:#FF5252;'>🚨 Hard Max SL @ <b>₹{sl_px:.2f}</b> (-₹1.5k)</span><span style='color:#FFB74D;'>📌 Rule: <b>Max 2 Trades/Day</b></span></div>", unsafe_allow_html=True)
 
 if gainers_5 or losers_5:
-    g_str = " • ".join(f"{x['sym']} ({x['pct']:+.2f}%)" for x in gainers_5) or "—"
-    l_str = " • ".join(f"{x['sym']} ({x['pct']:+.2f}%)" for x in losers_5) or "—"
+    g_str, l_str = " • ".join(f"{x['sym']} ({x['pct']:+.2f}%)" for x in gainers_5) or "—", " • ".join(f"{x['sym']} ({x['pct']:+.2f}%)" for x in losers_5) or "—"
     st.markdown(f"<div style='font-size:11px; background:#0F172A; border:1px solid #1E293B; border-radius:6px; padding:4px 10px; margin-bottom:6px; display:flex; justify-content:space-between;'><span style='color:#00E676;'>🔥 <b>Live F&O Top 5 Gainers:</b> {g_str}</span><span style='color:#FF5252;'>❄️ <b>Live F&O Top 5 Losers:</b> {l_str}</span></div>", unsafe_allow_html=True)
 
-if auto_refresh: enable_auto_refresh(60)
+if auto_refresh and not replay_today: enable_auto_refresh(60)
 
 nse_pinned = [s for s in pinned_trades if s not in {"GOLD MINI", "CRUDE OIL", "NATURAL GAS"}]
-base_pool = LOW_MARGIN_FNO if low_margin_only else set(FNO_UNIVERSE)
-target_pool = sorted(list(base_pool | set(mover_syms) | set(nse_pinned)))
+target_pool = sorted(list((LOW_MARGIN_FNO if low_margin_only else set(FNO_UNIVERSE)) | set(mover_syms) | set(nse_pinned)))
 
 with st.spinner("Scanning NSE (Core + Live Top 10 Movers), MCX & Calculating Option Strikes..."):
-    top_sell, top_buy = scan_option_setups(target_pool, session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=nse_pinned)
+    top_sell, top_buy = scan_option_setups(target_pool, session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=nse_pinned, replay_today=replay_today)
     mcx_items = scan_mcx_commodities(session_mode=sess_mode, sl_buf=sl_buffer, active_watchlist=pinned_trades)
 
 if "seen_alerts" not in st.session_state: st.session_state.seen_alerts = set()
 actionable = [x for x in (top_sell + top_buy + mcx_items) if "INSIDE RANGE" not in x["badge"] and "STALE" not in x["badge"]]
 current_keys = {f"{x['symbol']}_{x['badge'].split('(')[0].strip()}" for x in actionable}
 new_triggers = current_keys - st.session_state.seen_alerts
-if new_triggers and sound_on:
+if new_triggers and sound_on and not replay_today:
     sl_items = [x for x in actionable if x.get("sl_alert") and f"{x['symbol']}_{x['badge'].split('(')[0].strip()}" in new_triggers]
     new_buy = [x for x in (top_buy + [m for m in mcx_items if "INSIDE RANGE" not in m["badge"] and "STALE" not in m["badge"]]) if f"{x['symbol']}_{x['badge'].split('(')[0].strip()}" in new_triggers and not x.get("sl_alert")]
     new_sell = [x for x in top_sell if f"{x['symbol']}_{x['badge'].split('(')[0].strip()}" in new_triggers and not x.get("sl_alert")]
@@ -446,22 +431,21 @@ st.session_state.seen_alerts = current_keys
 def render_row(header_html: str, items: list, dot_col: str, border_col: str, default_curr: str = "₹"):
     st.markdown(header_html, unsafe_allow_html=True)
     if not items:
-        st.info("No fresh setups (<20m) right now — waiting for Red Bar + 5 EMA + Supertrend confirmation.")
+        st.info("No setups matched right now — toggle '📜 Day Replay' to inspect earlier intraday signals or wait for Red Bar + 5 EMA + Supertrend confirmation.")
         return
     cols = st.columns(5)
     for idx in range(5):
         with cols[idx]:
             if idx >= len(items): continue
             item = items[idx]
-            pct_cls = "pill-bull" if item["pct"] >= 0 else "pill-bear"
-            st_arrow = "↑" if item["st_dir"] == 1 else "↓"
-            curr = item.get("unit", default_curr)
+            pct_cls, st_arrow, curr = ("pill-bull" if item["pct"] >= 0 else "pill-bear"), ("↑" if item["st_dir"] == 1 else "↓"), item.get("unit", default_curr)
             tv_sym = item.get("tv", f"NSE%3A{item['symbol']}")
             tv_url = f"https://tradingview.com{tv_sym}"
             card_border = "#FF1744" if item.get("sl_alert") else border_col
             mover_badge = " 🔥" if item["symbol"] in mover_syms else ""
             st.markdown(f"<div class='mk-card' style='border-top: 2px solid {card_border};'><div style='display:flex; justify-content:space-between; align-items:center;'><a href='{tv_url}' target='_blank' style='text-decoration:none;'><span class='mk-sym'>{item['symbol']}{mover_badge} ↗</span></a><span class='{pct_cls}'>{item['pct']:+.2f}%</span></div><div class='mk-ltp'>{curr}{item['ltp']:,.2f}</div><div class='mk-meta'>{item['rb_tag']}: <b>{item['rb_low']:.2f}–{item['rb_high']:.2f}</b></div><div class='mk-meta'>5EMA: <b>{item['ema5']:.2f}</b> | ST: <b>{item['st']:.2f}{st_arrow}</b></div><div class='track-bar'><div style='width:8px; height:8px; border-radius:50%; background:{dot_col}; position:absolute; top:-2px; left:{item['pos']}%; box-shadow:0 0 7px {dot_col};'></div></div><div><span class='{item['pill_cls']}'>{item['badge']}</span></div><div class='mk-strike'>{item['action']}</div><div class='mk-optpx'>{item['px_plan']}</div></div>", unsafe_allow_html=True)
 
-render_row("<div class='sec-hdr-sell'>🪤 Top 5 NSE Option Selling & Trap Setups (Fresh <20m + Pinned SL Guard)</div>", top_sell, "#FFB74D", "#FFB74D")
-render_row("<div class='sec-hdr-buy'>🚀 Top 5 NSE Selective Option Buying Setups (Fresh <20m + Pinned SL Guard)</div>", top_buy, "#00E676", "#00E676")
+mode_lbl = "📜 TODAY'S REPLAY" if replay_today else "Fresh <20m + Pinned SL Guard"
+render_row(f"<div class='sec-hdr-sell'>🪤 Top 5 NSE Option Selling & Trap Setups ({mode_lbl})</div>", top_sell, "#FFB74D", "#FFB74D")
+render_row(f"<div class='sec-hdr-buy'>🚀 Top 5 NSE Selective Option Buying Setups ({mode_lbl})</div>", top_buy, "#00E676", "#00E676")
 render_row("<div class='sec-hdr-mcx'>🛢️ MCX Commodity Live Radar (30m Red Bar • Fresh <60m + Pinned SL Guard)</div>", mcx_items, "#38BDF8", "#38BDF8", "$")
