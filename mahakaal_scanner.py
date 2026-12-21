@@ -323,7 +323,7 @@ def scan_option_setups(symbols: list, session_mode: str = "Auto (Full Day)", sl_
 
 
 
-                       bull_poke_bars, bear_poke_bars = post_rb[post_rb["High"] > rb_high], post_rb[post_rb["Low"] < rb_low]
+            bull_poke_bars, bear_poke_bars = post_rb[post_rb["High"] > rb_high], post_rb[post_rb["Low"] < rb_low]
             dist_high, dist_low = ((rb_high - ltp) / ltp) * 100, ((ltp - rb_low) / ltp) * 100
 
             if not bull_poke_bars.empty and ltp <= rb_mid and (is_pinned or (now_ist.time() >= dtime(10, 0) and st_dir == -1 and ltp < ema5 and dist_high >= cushion)):
