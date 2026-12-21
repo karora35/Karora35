@@ -442,7 +442,7 @@ def render_row(header_html: str, items: list, dot_col: str, border_col: str, def
             pct_cls = "pill-bull" if item["pct"] >= 0 else "pill-bear"
             st_arrow = "↑" if item["st_dir"] == 1 else "↓"
             curr = item.get("unit", default_curr)
-                        tv_sym = item.get("tv", f"NSE%3A{item['symbol']}")
+            tv_sym = item.get("tv", f"NSE%3A{item['symbol']}")
             tv_url = f"https://tradingview.com{tv_sym}"
 
             card_border = "#FF1744" if item.get("sl_alert") else border_col
