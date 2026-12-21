@@ -231,7 +231,8 @@ def scan_mcx_commodities(session_mode: str = "Auto (Full Day)", sl_buf: float = 
             if len(df) < 10:
                 continue
             if df.index.tz is None:
-                df.index = df.index.tz_localize("UTC").dt.tz_convert("Asia/Kolkata")
+                df.index = df.index.tz_localize("UTC").tz_convert("Asia/Kolkata")
+
             else:
                 df.index = df.index.tz_convert("Asia/Kolkata")
 
