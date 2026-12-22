@@ -25,12 +25,17 @@ def load_journal() -> pd.DataFrame:
         ws = get_single_worksheet()
         if ws is not None:
             values = ws.get_all_values()
-            if len(values) <= 1:
+            if len(values) <= 1 or "Date" not in values[0]:
                 return pd.DataFrame()
-            return pd.DataFrame(values[1:], columns=values[0])
+            df = pd.DataFrame(values[1:], columns=values[0])
+            for col in ["Qty", "Sell Price", "Buy Price", "Points", "Gross P&L", "Brokerage", "Net P&L"]:
+                if col in df.columns:
+                    df[col] = pd.to_numeric(df[col], errors="coerce")
+            return df
     except Exception as e:
         st.warning(f"Google Sheet sync warning: {e}")
     return pd.read_csv(JOURNAL_CSV) if os.path.exists(JOURNAL_CSV) else pd.DataFrame()
+
 
 
 def save_to_journal(new_df: pd.DataFrame) -> pd.DataFrame:
