@@ -13,8 +13,13 @@ def load_ocr_reader():
     return easyocr.Reader(["en"], gpu=False)
 
 def clean_ocr_num(tok: str) -> str:
-    # Fix common OCR letter-for-digit swaps inside numeric tokens
-    return tok.replace(",", "").replace("O", "0").replace("o", "0").replace("C", "0").replace("c", "0").replace("s", "5").replace("S", "5").replace("I", "1").replace("l", "1")
+    return (
+        tok.replace(",", "")
+        .replace("O", "0").replace("o", "0")
+        .replace("C", "0").replace("c", "0")
+        .replace("s", "5").replace("S", "5")
+        .replace("I", "1").replace("l", "1")
+    )
 
 def detect_pill_side(img_np: np.ndarray, y_min: float, y_max: float, x_left: float, x_right: float) -> str:
     h, w, _ = img_np.shape
@@ -49,15 +54,18 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
             "y": sum(ys) / 4.0,
             "x_min": min(xs),
             "x_max": max(xs),
-            "h": max(ys) - min(ys),
             "text": text.strip(),
         })
 
-    # Match any token containing OPT- in the left 30% of the image (even if preceded by "Nfo ")
     anchors = [t for t in tokens if re.search(r"OPT[\s\-_\.]", t["text"], re.I) and t["x_min"] < img_np.shape[1] * 0.30]
     anchors.sort(key=lambda a: a["y"])
 
+    # Compute median vertical distance between consecutive rows dynamically
+    gaps = [anchors[i + 1]["y"] - anchors[i]["y"] for i in range(len(anchors) - 1) if anchors[i + 1]["y"] - anchors[i]["y"] > 15]
+    row_pitch = float(np.median(gaps)) if gaps else 65.0
+
     raw_legs = []
+    debug_rows = []
     date_re = re.compile(r"(\d{2})[\s\-_\.]*([A-Za-z]{3})[\s\-_\.]*(\d{4})")
     contract_re = re.compile(
         r"OPT[\s\-_\.]*([A-Z0-9]+)[\s\-_\.]*(\d{2}[\s\-_\.]*[A-Z]{3}[\s\-_\.]*[0-9OC]{4})[\s\-_\.]*([0-9OCS]+)[\s\-_\.]*(CE|PE)",
@@ -65,15 +73,15 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
     )
 
     for idx, anchor in enumerate(anchors):
-        # Use tight half-gap capped at 38px so adjacent rows never merge
-        prev_gap = (anchor["y"] - anchors[idx - 1]["y"]) / 2.0 if idx > 0 else 38.0
-        next_gap = (anchors[idx + 1]["y"] - anchor["y"]) / 2.0 if idx + 1 < len(anchors) else 38.0
-        y_min = anchor["y"] - min(prev_gap, 38.0)
-        y_max = anchor["y"] + min(next_gap, 38.0)
+        up_gap = (anchor["y"] - anchors[idx - 1]["y"]) * 0.45 if idx > 0 else row_pitch * 0.45
+        dn_gap = (anchors[idx + 1]["y"] - anchor["y"]) * 0.45 if idx + 1 < len(anchors) else row_pitch * 0.45
+        y_min = max(0, anchor["y"] - min(up_gap, row_pitch * 0.48))
+        y_max = min(img_np.shape[0], anchor["y"] + min(dn_gap, row_pitch * 0.48))
 
         row_tokens = [t for t in tokens if y_min <= t["y"] <= y_max]
         row_tokens.sort(key=lambda t: t["x"])
         row_text = " ".join(t["text"] for t in row_tokens)
+        debug_rows.append(row_text)
 
         m_contract = contract_re.search(row_text.upper())
         if not m_contract:
@@ -85,7 +93,6 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
         opt_type = m_contract.group(4)
         strike_type = f"{strike} {opt_type}"
 
-        # Search date ONLY to the right of the contract column so we don't grab expiry date
         right_of_contract = [t for t in row_tokens if t["x"] > anchor["x_max"] - 10]
         right_str = " ".join(t["text"] for t in right_of_contract)
 
@@ -104,7 +111,6 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
         if not side:
             continue
 
-        # Extract numbers strictly after the Date token
         cutoff_x = date_tok["x_max"] if date_tok else anchor["x_max"]
         num_tokens = [t["text"] for t in row_tokens if t["x"] > cutoff_x]
         raw_nums = re.findall(r"[0-9OCcSs][0-9OCcSs,\.]*", " ".join(num_tokens))
@@ -117,13 +123,11 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
                 pass
 
         if len(nums) >= 4:
-            # ICICI columns: [0]=Qty, [1]=LTP, [2]=Trade Price, [3]=Trade Value, [4]=Brokerage
             qty = int(round(nums[0]))
             trade_price = nums[2]
             trade_value = nums[3]
             brokerage = nums[4] if len(nums) >= 5 else 20.0
 
-            # Self-healing check using Trade Value = Qty * Trade Price
             if trade_value > 0 and trade_price > 0:
                 expected_qty = round(trade_value / trade_price)
                 if expected_qty > 0 and abs(expected_qty * trade_price - trade_value) < 1.0 and qty != expected_qty:
@@ -144,7 +148,13 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
                 "Brokerage": round(brokerage, 2),
             })
 
-    return pair_option_legs(pd.DataFrame(raw_legs))
+    paired_df = pair_option_legs(pd.DataFrame(raw_legs))
+    if paired_df.empty:
+        with st.expander("🔍 OCR Debug Log"):
+            st.write("Row pitch:", row_pitch, "| Anchors:", len(anchors))
+            st.write("Single legs:", raw_legs)
+            st.write("Raw rows:", debug_rows)
+    return paired_df
 
 def pair_option_legs(df_legs: pd.DataFrame) -> pd.DataFrame:
     if df_legs.empty:
