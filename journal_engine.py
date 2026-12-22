@@ -24,11 +24,14 @@ def load_journal() -> pd.DataFrame:
     try:
         ws = get_single_worksheet()
         if ws is not None:
-            records = ws.get_all_records()
-            return pd.DataFrame(records)
+            values = ws.get_all_values()
+            if len(values) <= 1:
+                return pd.DataFrame()
+            return pd.DataFrame(values[1:], columns=values[0])
     except Exception as e:
         st.warning(f"Google Sheet sync warning: {e}")
     return pd.read_csv(JOURNAL_CSV) if os.path.exists(JOURNAL_CSV) else pd.DataFrame()
+
 
 def save_to_journal(new_df: pd.DataFrame) -> pd.DataFrame:
     existing = load_journal()
