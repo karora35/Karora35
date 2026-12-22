@@ -11,419 +11,182 @@ from PIL import Image
 from streamlit_paste_button import paste_image_button
 from journal_engine import load_journal, parse_icici_any, save_to_journal
 
-st.set_page_config(page_title="MAHAKAAL | NSE & MCX 1-Lot Option Radar", layout="wide")
+st.set_page_config(page_title="MAHAKAAL | Red Bar Radar", layout="wide")
 
 st.markdown("""
 <style>
-    .stApp { background-color: #0b0f17; color: #e2e8f0; }
+    .stApp { background-color: #070b0e; color: #e2e8f0; font-family: 'Inter', sans-serif; }
     header[data-testid="stHeader"] { display: none; }
-    .block-container { padding-top: 1rem; padding-bottom: 2rem; max-width: 100%; }
+    .block-container { padding: 0.75rem 1.2rem 2rem 1.2rem; max-width: 100%; }
+
+    /* Force dark theme on all Streamlit inputs, tables, and uploaders (no white patches) */
+    div[data-baseweb="input"], div[data-baseweb="select"] > div, .stTextInput input, .stNumberInput input, .stDateInput input {
+        background-color: #0e151b !important; color: #e2e8f0 !important; border: 1px solid #1e2d38 !important; font-size: 13px !important;
+    }
+    label, .stWidgetLabel p { color: #8fa3b0 !important; font-size: 11px !important; text-transform: uppercase; letter-spacing: 0.5px; }
+    [data-testid="stFileUploader"] section { background-color: #0e151b !important; border: 1px dashed #233642 !important; color: #94a3b8 !important; }
+    [data-testid="stDataFrame"], [data-testid="stDataEditor"] { background-color: #0e151b !important; border: 1px solid #1c2a35; border-radius: 8px; }
+
+    /* Compact Section Headers */
+    .mk-header {
+        display: flex; justify-content: space-between; align-items: center;
+        background: linear-gradient(90deg, #0b1917 0%, #0d131a 55%, #1c0f13 100%);
+        border: 1px solid #1c2e2b; border-radius: 10px; padding: 10px 16px; margin-bottom: 10px;
+    }
+    .mk-title { font-size: 18px; font-weight: 800; color: #f8fafc; letter-spacing: 0.4px; }
+    .mk-sub-tag { font-size: 11px; color: #34d399; font-weight: 600; }
+    .mk-sec-bar {
+        font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;
+        padding: 6px 12px; border-radius: 6px; margin: 10px 0 8px 0;
+    }
+    .sec-green { background: rgba(16,185,129,0.12); color: #34d399; border-left: 3px solid #10b981; }
+    .sec-amber { background: rgba(245,158,11,0.12); color: #fbbf24; border-left: 3px solid #f59e0b; }
+    .sec-red { background: rgba(239,68,68,0.12); color: #f87171; border-left: 3px solid #ef4444; }
+    .sec-blue { background: rgba(56,189,248,0.12); color: #7dd3fc; border-left: 3px solid #38bdf8; }
+
+    /* Dark Glass Radar Cards */
     .mk-card {
-        background: linear-gradient(145deg, #131b2b, #0f1623);
-        border: 1px solid #1e293b; border-radius: 10px;
-        padding: 12px 14px; margin-bottom: 10px;
+        background: #0d141a; border: 1px solid #1b2832; border-radius: 8px;
+        padding: 10px 12px; margin-bottom: 8px;
     }
-    .mk-card-buy { border-left: 4px solid #10b981; }
-    .mk-card-sell { border-left: 4px solid #f59e0b; }
-    .mk-card-mcx { border-left: 4px solid #38bdf8; }
-    .mk-badge {
-        display: inline-block; padding: 2px 8px; border-radius: 5px;
-        font-size: 11px; font-weight: 700; margin-right: 4px;
+    .mk-card-above { background: linear-gradient(160deg, #0b1d19, #0c1318); border-color: #163b32; }
+    .mk-card-within { background: linear-gradient(160deg, #1d180c, #0c1318); border-color: #3d3014; }
+    .mk-card-below { background: linear-gradient(160deg, #1f0e12, #0c1318); border-color: #421922; }
+    .mk-pill { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+    .p-green { background: rgba(16,185,129,0.2); color: #34d399; }
+    .p-red { background: rgba(239,68,68,0.2); color: #f87171; }
+    .p-amber { background: rgba(245,158,11,0.2); color: #fbbf24; }
+    .p-blue { background: rgba(56,189,248,0.2); color: #7dd3fc; }
+    .mk-meta { font-size: 11px; color: #8fa3b0; margin: 3px 0; }
+    .mk-act {
+        background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);
+        padding: 5px 8px; border-radius: 5px; font-size: 12px; font-weight: 700; color: #f1f5f9; margin-top: 5px;
     }
-    .b-green { background: rgba(16,185,129,0.18); color: #34d399; }
-    .b-red { background: rgba(239,68,68,0.18); color: #f87171; }
-    .b-amber { background: rgba(245,158,11,0.18); color: #fbbf24; }
-    .b-blue { background: rgba(56,189,248,0.18); color: #7dd3fc; }
-    .mk-sub { font-size: 12px; color: #94a3b8; margin: 3px 0; }
-    .mk-trade {
-        background: #1a2436; padding: 6px 10px; border-radius: 6px;
-        font-weight: 700; font-size: 13px; color: #f8fafc; margin-top: 6px;
-    }
+    /* Visual Red Bar Range Track */
+    .rb-track { height: 5px; background: #1e293b; border-radius: 3px; position: relative; margin: 6px 0; }
+    .rb-zone { height: 5px; background: #e11d48; border-radius: 3px; width: 40%; margin-left: 30%; }
+    .rb-dot { width: 9px; height: 9px; border-radius: 50%; background: #facc15; position: absolute; top: -2px; }
 </style>
 """, unsafe_allow_html=True)
 
 IST = pytz.timezone("Asia/Kolkata")
 
-NSE_UNIVERSE = [
-    "RELIANCE", "TCS", "INFY", "HDFCBANK", "ICICIBANK", "SBIN", "AXISBANK",
-    "KOTAKBANK", "BANKBARODA", "PNB", "CANBK", "TATAMOTORS", "M&M", "MARUTI",
-    "BAJFINANCE", "SHRIRAMFIN", "SBILIFE", "HDFCLIFE", "LT", "LTTS", "WIPRO",
-    "TECHM", "HCLTECH", "SUNPHARMA", "LAURUSLABS", "CIPLA", "DRREDDY",
-    "ASIANPAINT", "TITAN", "TRENT", "DLF", "LODHA", "ADANIENT", "ADANIPORTS",
-    "TATASTEEL", "JSWSTEEL", "HINDALCO", "VEDL", "SAIL", "NTPC", "POWERGRID",
-    "COALINDIA", "ONGC", "BPCL", "SRF", "PIIND", "BLUESTARCO", "VOLTAS", "INDIGO"
-]
-
-MCX_COMMODITIES = {
-    "CRUDEOIL": {"ticker": "CL=F", "lot": 100, "step": 50},
-    "NATURALGAS": {"ticker": "NG=F", "lot": 1250, "step": 5},
-    "GOLD": {"ticker": "GC=F", "lot": 100, "step": 100},
-    "SILVER": {"ticker": "SI=F", "lot": 30, "step": 250},
-}
-
-@st.cache_data(ttl=1800)
-def fetch_nse_ban_list() -> set:
-    try:
-        headers = {"User-Agent": "Mozilla/5.0"}
-        r = requests.get("https://nseindia.com", headers=headers, timeout=6)
-        if r.status_code == 200:
-            lines = [ln.split(",")[-1].strip().upper() for ln in r.text.splitlines() if ln.strip()]
-            return {sym for sym in lines if sym.isalpha()}
-    except Exception:
-        pass
-    return set()
-
-def compute_indicators(df: pd.DataFrame, st_period: int = 14, st_mult: float = 2.2) -> pd.DataFrame:
-    df = df.copy()
-    hl2 = (df["High"] + df["Low"]) / 2.0
-    tr = pd.concat([
-        df["High"] - df["Low"],
-        (df["High"] - df["Close"].shift(1)).abs(),
-        (df["Low"] - df["Close"].shift(1)).abs(),
-    ], axis=1).max(axis=1)
-    atr = tr.ewm(alpha=1 / st_period, adjust=False).mean()
-    upper = hl2 + st_mult * atr
-    lower = hl2 - st_mult * atr
-    st_dir = np.ones(len(df), dtype=int)
-    st_val = np.zeros(len(df), dtype=float)
-
-    for i in range(1, len(df)):
-        if df["Close"].iloc[i] > upper.iloc[i - 1]:
-            st_dir[i] = 1
-        elif df["Close"].iloc[i] < lower.iloc[i - 1]:
-            st_dir[i] = -1
-        else:
-            st_dir[i] = st_dir[i - 1]
-            if st_dir[i] == 1 and lower.iloc[i] < lower.iloc[i - 1]:
-                lower.iloc[i] = lower.iloc[i - 1]
-            if st_dir[i] == -1 and upper.iloc[i] > upper.iloc[i - 1]:
-                upper.iloc[i] = upper.iloc[i - 1]
-        st_val[i] = lower.iloc[i] if st_dir[i] == 1 else upper.iloc[i]
-
-    df["EMA5"] = df["Close"].ewm(span=5, adjust=False).mean()
-    df["ST_DIR"] = st_dir
-    df["ST_VAL"] = st_val
-    return df
-
-def get_strike_step(spot: float) -> float:
-    if spot < 150: return 2.5
-    if spot < 300: return 5.0
-    if spot < 1000: return 10.0
-    if spot < 2500: return 20.0
-    return 50.0
-
-def est_option_prem(spot: float, strike: float, opt_type: str, iv_pct: float = 24.0, dte_days: float = 7.0) -> float:
-    t = max(dte_days, 1.0) / 365.0
-    sigma = max(iv_pct, 12.0) / 100.0
-    d1 = (math.log(spot / strike) + 0.5 * sigma * sigma * t) / (sigma * math.sqrt(t))
-    d2 = d1 - sigma * math.sqrt(t)
-    nd1 = 0.5 * (1.0 + math.erf(d1 / math.sqrt(2.0)))
-    nd2 = 0.5 * (1.0 + math.erf(d2 / math.sqrt(2.0)))
-    if opt_type == "CE":
-        prem = spot * nd1 - strike * nd2
-    else:
-        prem = strike * (1.0 - nd2) - spot * (1.0 - nd1)
-    return round(max(prem, 0.5), 1)
 
 
 
+st.markdown(
+    "<div class='mk-header'>"
+    "<div><div class='mk-title'>⚡ MAHAKAAL · RED BAR RADAR</div>"
+    "<div class='mk-sub-tag'>5m + 15m Multi-Timeframe Intelligence · Session 1 (09:15) & Session 2 (12:45)</div></div>"
+    "<div style='text-align:right;font-size:11px;color:#34d399;font-weight:700;'>● LIVE MTF ENGINE</div>"
+    "</div>",
+    unsafe_allow_html=True,
+)
 
-@st.cache_data(ttl=120)
-def scan_nse_mtf(replay_date: dt.date | None = None, custom_symbols: list[str] | None = None):
-    ban_set = fetch_nse_ban_list()
-    symbols = list(dict.fromkeys((custom_symbols or []) + NSE_UNIVERSE))
-    now_ist = dt.datetime.now(IST)
-    is_replay = replay_date is not None and replay_date != now_ist.date()
-
-    buy_setups, sell_setups, movers = [], [], []
-
-    for sym in symbols:
-        if sym in ban_set:
-            continue
-        raw = yf.download(f"{sym}.NS", period="7d", interval="5m", progress=False)
-        if raw.empty:
-            continue
-        if isinstance(raw.columns, pd.MultiIndex):
-            raw.columns = raw.columns.get_level_values(0)
-        raw.index = raw.index.tz_convert(IST)
-        raw = compute_indicators(raw, 14, 2.2)
-
-        df_15m = raw.resample("15min", offset="15min").agg({
-            "Open": "first", "High": "max", "Low": "min", "Close": "last"
-        }).dropna()
-        if len(df_15m) < 15:
-            continue
-        df_15m = compute_indicators(df_15m, 14, 2.2)
-
-        target_day = replay_date if is_replay else raw.index[-1].date()
-        day_df = raw[raw.index.date == target_day]
-        day_15m = df_15m[df_15m.index.date == target_day]
-        if len(day_df) < 4 or day_15m.empty:
-            continue
-
-        day_open = float(day_df["Open"].iloc[0])
-        curr_bar = day_df.iloc[-1]
-        spot = float(curr_bar["Close"])
-        ema5 = float(curr_bar["EMA5"])
-        st_dir = int(curr_bar["ST_DIR"])
-        st_val = float(curr_bar["ST_VAL"])
-        day_chg = ((spot - day_open) / day_open) * 100.0
-        movers.append({"Symbol": sym, "Spot": round(spot, 2), "Chg%": round(day_chg, 2)})
-
-        # Latest completed/active 15m trend alignment
-        c15 = float(day_15m["Close"].iloc[-1])
-        ema15 = float(day_15m["EMA5"].iloc[-1])
-        st15_dir = int(day_15m["ST_DIR"].iloc[-1])
-
-        # Determine active session (Session 1: 09:15, Session 2: 12:45)
-        bar_time = curr_bar.name.time()
-        use_s2 = bar_time >= dt.time(13, 0)
-        sess_tag = "S2" if use_s2 else "S1"
-        rb_window = day_df.between_time("12:45", "13:15") if use_s2 else day_df.between_time("09:15", "09:35")
-        red_bars = rb_window[rb_window["Close"] < rb_window["Open"]]
-        if red_bars.empty:
-            continue
-
-        rb = red_bars.iloc[0]
-        rb_hi, rb_lo = float(rb["High"]), float(rb["Low"])
-        rb_mid = (rb_hi + rb_lo) / 2.0
-        rb_width_pct = ((rb_hi - rb_lo) / rb_lo) * 100.0
-        if rb_width_pct < 0.45:
-            continue
-
-        step = get_strike_step(spot)
-        atm = round(spot / step) * step
-        iv_est = max(18.0, min(42.0, rb_width_pct * 24.0))
-        sig_time = curr_bar.name.strftime("%H:%M")
-
-        # 2-bar breakout confirmation check
-        prev_close = float(day_df["Close"].iloc[-2])
-        two_bar_up = spot > rb_hi and prev_close > rb_hi
-        two_bar_dn = spot < rb_lo and prev_close < rb_lo
-        ext_ratio = abs(spot - rb_mid) / max(rb_hi - rb_lo, 0.01)
-
-        # --- ROUTE A: HIGH-CONVICTION 5m+15m OPTION BUYING (Day Move >= 1.25% & RB >= 0.70%) ---
-        if (is_replay or bar_time >= dt.time(9, 35)) and rb_width_pct >= 0.70 and abs(day_chg) >= 1.25:
-            if two_bar_up and spot > ema5 and st_dir == 1 and c15 > ema15 and st15_dir == 1:
-                if ext_ratio <= 1.0 and iv_est <= 32.0:
-                    strike = atm  # ATM strike for Delta ~0.50
-                    prem = max(10.0, est_option_prem(spot, strike, "CE", iv_est))
-                    buy_setups.append({
-                        "Symbol": sym, "Spot": spot, "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-                        "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} BUY CE @{sig_time} (5m+15m)",
-                        "Action": f"BUY {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}",
-                        "Tgt": round(prem * 1.45, 1), "SL": round(prem * 0.65, 1), "SpotSL": round(rb_lo, 2),
-                        "Score": abs(day_chg) + rb_width_pct
-                    })
-            elif two_bar_dn and spot < ema5 and st_dir == -1 and c15 < ema15 and st15_dir == -1:
-                if ext_ratio <= 1.0 and iv_est <= 32.0:
-                    strike = atm  # ATM strike for Delta ~0.50
-                    prem = max(10.0, est_option_prem(spot, strike, "PE", iv_est))
-                    buy_setups.append({
-                        "Symbol": sym, "Spot": spot, "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-                        "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} BUY PE @{sig_time} (5m+15m)",
-                        "Action": f"BUY {int(strike) if strike.is_integer() else strike} PE @ ~₹{prem}",
-                        "Tgt": round(prem * 1.45, 1), "SL": round(prem * 0.65, 1), "SpotSL": round(rb_hi, 2),
-                        "Score": abs(day_chg) + rb_width_pct
-                    })
-
-        # --- ROUTE B: SAFE OPTION SELLING & TRAPS (Low-Beta < 1.0% or Extended/High-IV) ---
-        if sym in {b["Symbol"] for b in buy_setups}:
-            continue  # Strictly 1 direction per stock
-
-        # Extended breakout or IV > 32% routed to Safe Sell
-        if (is_replay or bar_time >= dt.time(9, 35)) and (ext_ratio > 1.0 or iv_est > 32.0):
-            if two_bar_up and spot > ema5 and st_dir == 1 and c15 > ema15 and st15_dir == 1:
-                strike = math.floor((rb_lo * 0.9965) / step) * step
-                prem = max(7.0, est_option_prem(spot, strike, "PE", iv_est))
-                sell_setups.append({
-                    "Symbol": sym, "Spot": spot, "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-                    "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} SAFE SELL PE @{sig_time}",
-                    "Action": f"SELL {int(strike) if strike.is_integer() else strike} PE @ ~₹{prem}",
-                    "Tgt": round(prem * 0.45, 1), "SL": round(prem * 1.65, 1), "SpotSL": round(rb_lo * 0.9965, 2),
-                    "Score": rb_width_pct
-                })
-            elif two_bar_dn and spot < ema5 and st_dir == -1 and c15 < ema15 and st15_dir == -1:
-                strike = math.ceil((rb_hi * 1.0035) / step) * step
-                prem = max(7.0, est_option_prem(spot, strike, "CE", iv_est))
-                sell_setups.append({
-                    "Symbol": sym, "Spot": spot, "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-                    "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} SAFE SELL CE @{sig_time}",
-                    "Action": f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}",
-                    "Tgt": round(prem * 0.45, 1), "SL": round(prem * 1.65, 1), "SpotSL": round(rb_hi * 1.0035, 2),
-                    "Score": rb_width_pct
-                })
-
-        # Low-beta consolidation (< 1.0% move, >= 10:00 IST, reclaimed RB midpoint, 5m+15m aligned)
-        elif (is_replay or bar_time >= dt.time(10, 0)) and abs(day_chg) < 1.0 and rb_lo <= spot <= rb_hi:
-            if spot <= ema5 and spot <= rb_mid and st_dir == -1 and c15 <= ema15 and st15_dir == -1:
-                strike = math.ceil((rb_hi * 1.0035) / step) * step
-                prem = max(7.0, est_option_prem(spot, strike, "CE", iv_est))
-                sell_setups.append({
-                    "Symbol": sym, "Spot": spot, "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-                    "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} SAFE SELL CE @{sig_time} (MTF)",
-                    "Action": f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}",
-                    "Tgt": round(prem * 0.45, 1), "SL": round(prem * 1.65, 1), "SpotSL": round(rb_hi * 1.0035, 2),
-                    "Score": 1.0 - abs(day_chg)
-                })
-            elif spot >= ema5 and spot >= rb_mid and st_dir == 1 and c15 >= ema15 and st15_dir == 1:
-                strike = math.floor((rb_lo * 0.9965) / step) * step
-                prem = max(7.0, est_option_prem(spot, strike, "PE", iv_est))
-                sell_setups.append({
-                    "Symbol": sym, "Spot": spot, "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-                    "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} SAFE SELL PE @{sig_time} (MTF)",
-                    "Action": f"SELL {int(strike) if strike.is_integer() else strike} PE @ ~₹{prem}",
-                    "Tgt": round(prem * 0.45, 1), "SL": round(prem * 1.65, 1), "SpotSL": round(rb_lo * 0.9965, 2),
-                    "Score": 1.0 - abs(day_chg)
-                })
-
-    buy_setups.sort(key=lambda x: x["Score"], reverse=True)
-    sell_setups.sort(key=lambda x: x["Score"], reverse=True)
-    movers_df = pd.DataFrame(movers)
-    return buy_setups[:5], sell_setups[:5], movers_df
-
-@st.cache_data(ttl=180)
-def scan_mcx_30m():
-    mcx_cards = []
-    for name, info in MCX_COMMODITIES.items():
-        raw = yf.download(info["ticker"], period="5d", interval="30m", progress=False)
-        if raw.empty:
-            continue
-        if isinstance(raw.columns, pd.MultiIndex):
-            raw.columns = raw.columns.get_level_values(0)
-        raw.index = raw.index.tz_convert(IST)
-        raw = compute_indicators(raw, 14, 2.2)
-
-        today_df = raw[raw.index.date == raw.index[-1].date()]
-        if today_df.empty:
-            continue
-        red_bars = today_df[today_df["Close"] < today_df["Open"]]
-        if red_bars.empty:
-            continue
-        rb = red_bars.iloc[0]
-        curr = today_df.iloc[-1]
-        spot = float(curr["Close"])
-        rb_hi, rb_lo = float(rb["High"]), float(rb["Low"])
-        direction = (
-            "BULLISH (CE / SELL PE)" if spot > rb_hi and curr["ST_DIR"] == 1
-            else "BEARISH (PE / SELL CE)" if spot < rb_lo and curr["ST_DIR"] == -1
-            else "INSIDE 30m RB (WAIT)"
-        )
-        mcx_cards.append({
-            "Name": name,
-            "Spot": round(spot, 2),
-            "RB_Lo": round(rb_lo, 2),
-            "RB_Hi": round(rb_hi, 2),
-            "EMA5": round(float(curr["EMA5"]), 2),
-            "ST": round(float(curr["ST_VAL"]), 2),
-            "ST_Dir": "↑" if curr["ST_DIR"] == 1 else "↓",
-            "Signal": direction,
-            "PinSL": round(rb_lo if curr["ST_DIR"] == 1 else rb_hi, 2),
-        })
-    return mcx_cards
-
-
-
-
-
-st.markdown("### ⚡ MAHAKAAL | NSE & MCX 1-Lot Option Radar (`5m + 15m MTF`)")
-
-top1, top2, top3, top4 = st.columns([1.2, 1.3, 1.5, 1.2])
+top1, top2, top3, top4 = st.columns([1.1, 1.2, 1.6, 1.1])
 with top1:
-    replay_on = st.toggle("⏪ Day Replay Mode", value=False)
+    replay_on = st.toggle("⏪ Day Replay", value=False)
 with top2:
     replay_dt = st.date_input("Replay Date", value=dt.date.today() - dt.timedelta(days=1), disabled=not replay_on)
 with top3:
-    custom_raw = st.text_input("Custom Movers (comma separated)", placeholder="e.g. DIXON, TRENT, HAL")
+    custom_raw = st.text_input("Custom Movers", placeholder="DIXON, TRENT, HAL")
 with top4:
-    lot_sz = st.number_input("1-Lot Size (Discipline Calc)", min_value=1, value=325, step=25)
+    lot_sz = st.number_input("1-Lot Size", min_value=1, value=325, step=25)
 
-pts_be = round(1000.0 / lot_sz, 2)
-pts_tgt = round(2500.0 / lot_sz, 2)
-pts_sl = round(1500.0 / lot_sz, 2)
-st.info(
-    f"🛡️ **1-Lot Discipline (Lot {lot_sz}):** "
-    f"Lock BE at **+₹1,000 ({pts_be} pts)** | Target **+₹2,500 ({pts_tgt} pts)** | "
-    f"Max SL **-₹1,500 ({pts_sl} pts)** | **Max 2 Trades/Day**"
+pts_be, pts_tgt, pts_sl = round(1000.0 / lot_sz, 2), round(2500.0 / lot_sz, 2), round(1500.0 / lot_sz, 2)
+st.markdown(
+    f"<div class='mk-sec-bar sec-blue'>🛡️ 1-LOT DISCIPLINE (LOT {lot_sz}): "
+    f"BE +₹1,000 ({pts_be} PTS) · TGT +₹2,500 ({pts_tgt} PTS) · MAX SL -₹1,500 ({pts_sl} PTS) · MAX 2 TRADES/DAY</div>",
+    unsafe_allow_html=True,
 )
 
 custom_list = [s.strip().upper() for s in custom_raw.split(",") if s.strip()]
-active_date = replay_dt if replay_on else None
-buy_list, sell_list, movers_df = scan_nse_mtf(replay_date=active_date, custom_symbols=custom_list)
+buy_list, sell_list, movers_df = scan_nse_mtf(replay_date=(replay_dt if replay_on else None), custom_symbols=custom_list)
 
 if not movers_df.empty:
-    m_col1, m_col2 = st.columns(2)
-    with m_col1:
-        st.caption("📈 Live Top 5 Gainers")
-        st.dataframe(movers_df.sort_values("Chg%", ascending=False).head(5), hide_index=True, use_container_width=True)
-    with m_col2:
-        st.caption("📉 Live Top 5 Losers")
-        st.dataframe(movers_df.sort_values("Chg%", ascending=True).head(5), hide_index=True, use_container_width=True)
+    g_df = movers_df.sort_values("Chg%", ascending=False).head(5)
+    l_df = movers_df.sort_values("Chg%", ascending=True).head(5)
+    g_pills = " ".join(f"<span class='mk-pill p-green'>{r['Symbol']} +{r['Chg%']:.2f}%</span>" for _, r in g_df.iterrows())
+    l_pills = " ".join(f"<span class='mk-pill p-red'>{r['Symbol']} {r['Chg%']:.2f}%</span>" for _, r in l_df.iterrows())
+    st.markdown(
+        f"<div class='mk-card' style='display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;'>"
+        f"<div><span class='mk-meta'><b>TOP GAINERS:</b></span> {g_pills}</div>"
+        f"<div><span class='mk-meta'><b>TOP LOSERS:</b></span> {l_pills}</div></div>",
+        unsafe_allow_html=True,
+    )
 
-st.markdown("#### 🛡️ Top 5 NSE Option Selling & Trap Setups (`5m + 15m MTF`)")
-if not sell_list:
-    st.caption("No MTF-aligned Option Selling setups active yet (unlocks >= 09:35 / 10:00 IST).")
+def render_radar_card(item: dict, lane_cls: str, pill_cls: str) -> str:
+    rb_span = max(item["RB_Hi"] - item["RB_Lo"], 0.01)
+    pos_pct = max(5, min(92, int(50 + ((item["Spot"] - (item["RB_Lo"] + item["RB_Hi"]) / 2.0) / rb_span) * 35)))
+    chg_cls = "p-green" if item["Chg"] >= 0 else "p-red"
+    return (
+        f"<div class='mk-card {lane_cls}'>"
+        f"<div style='display:flex;justify-content:space-between;align-items:center;'>"
+        f"<b style='font-size:14px;color:#f8fafc;'>{item['Symbol']}</b>"
+        f"<span class='mk-pill {chg_cls}'>{item['Chg']:+.2f}%</span></div>"
+        f"<div style='font-size:17px;font-weight:800;color:#ffffff;margin:2px 0;'>₹{item['Spot']:,.2f}</div>"
+        f"<div class='rb-track'><div class='rb-zone'></div><div class='rb-dot' style='left:{pos_pct}%;'></div></div>"
+        f"<div class='mk-meta'>RB: {item['RB_Lo']}–{item['RB_Hi']} · 5EMA: {item['EMA5']:.1f} · ST: {item['ST']:.1f}{item['ST_Dir']}</div>"
+        f"<span class='mk-pill {pill_cls}'>{item['Tag']}</span>"
+        f"<div class='mk-act'>{item['Action']}</div>"
+        f"<div class='mk-meta'>Opt Tgt: ₹{item['Tgt']} · Opt SL: ₹{item['SL']} (Spot SL: {item['SpotSL']})</div>"
+        f"</div>"
+    )
+
+above_items = [x for x in buy_list if "CE" in x["Action"]] + [x for x in sell_list if "SELL PE" in x["Action"]]
+within_items = [x for x in sell_list if "MTF" in x["Tag"]]
+below_items = [x for x in buy_list if "PE" in x["Action"]] + [x for x in sell_list if "SELL CE" in x["Action"] and "MTF" not in x["Tag"]]
+
+st.markdown(f"<div class='mk-sec-bar sec-green'>↗ ABOVE RED BAR · BULLISH BREAKOUTS & SAFE PUT SELLS ({len(above_items)})</div>", unsafe_allow_html=True)
+if above_items:
+    cols = st.columns(min(len(above_items), 5))
+    for c, it in zip(cols, above_items[:5]):
+        c.markdown(render_radar_card(it, "mk-card-above", "p-green"), unsafe_allow_html=True)
 else:
-    s_cols = st.columns(len(sell_list))
-    for col, item in zip(s_cols, sell_list):
-        with col:
-            chg_cls = "b-green" if item["Chg"] >= 0 else "b-red"
-            st.markdown(
-                f"<div class='mk-card mk-card-sell'>"
-                f"<b>{item['Symbol']}</b> <span class='mk-badge {chg_cls}'>{item['Chg']:+.2f}%</span>"
-                f"<div style='font-size:18px;font-weight:700;'>₹{item['Spot']:,.2f}</div>"
-                f"<div class='mk-sub'>RB: {item['RB_Lo']}–{item['RB_Hi']} | 5EMA: {item['EMA5']:.2f} | ST: {item['ST']:.2f}{item['ST_Dir']}</div>"
-                f"<span class='mk-badge b-amber'>{item['Tag']}</span>"
-                f"<div class='mk-trade'>{item['Action']}</div>"
-                f"<div class='mk-sub'>Opt Tgt: ₹{item['Tgt']} | Opt SL: ₹{item['SL']} (Spot SL: {item['SpotSL']})</div>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
+    st.caption("No 5m+15m bullish setups active yet (unlocks >= 09:35 IST).")
 
-st.markdown("#### 🚀 Top 5 NSE High-Conviction Option Buying Setups (`>=1.25% Move + 5m+15m MTF`)")
-if not buy_list:
-    st.caption("No 1.25%+ MTF-aligned Option Buying setups active yet (unlocks >= 09:35 IST).")
+st.markdown(f"<div class='mk-sec-bar sec-amber'>↔ WITHIN RED BAR · RANGE & THETA SAFE SELLS ({len(within_items)})</div>", unsafe_allow_html=True)
+if within_items:
+    cols = st.columns(min(len(within_items), 5))
+    for c, it in zip(cols, within_items[:5]):
+        c.markdown(render_radar_card(it, "mk-card-within", "p-amber"), unsafe_allow_html=True)
 else:
-    b_cols = st.columns(len(buy_list))
-    for col, item in zip(b_cols, buy_list):
-        with col:
-            chg_cls = "b-green" if item["Chg"] >= 0 else "b-red"
-            st.markdown(
-                f"<div class='mk-card mk-card-buy'>"
-                f"<b>{item['Symbol']}</b> <span class='mk-badge {chg_cls}'>{item['Chg']:+.2f}%</span>"
-                f"<div style='font-size:18px;font-weight:700;'>₹{item['Spot']:,.2f}</div>"
-                f"<div class='mk-sub'>RB: {item['RB_Lo']}–{item['RB_Hi']} | 5EMA: {item['EMA5']:.2f} | ST: {item['ST']:.2f}{item['ST_Dir']}</div>"
-                f"<span class='mk-badge b-green'>{item['Tag']}</span>"
-                f"<div class='mk-trade'>{item['Action']}</div>"
-                f"<div class='mk-sub'>Opt Tgt: ₹{item['Tgt']} | Opt SL: ₹{item['SL']} (Spot SL: {item['SpotSL']})</div>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
+    st.caption("No within-range MTF setups active yet (unlocks >= 10:00 IST).")
+
+st.markdown(f"<div class='mk-sec-bar sec-red'>↘ BELOW RED BAR · BEARISH BREAKDOWNS & SAFE CALL SELLS ({len(below_items)})</div>", unsafe_allow_html=True)
+if below_items:
+    cols = st.columns(min(len(below_items), 5))
+    for c, it in zip(cols, below_items[:5]):
+        c.markdown(render_radar_card(it, "mk-card-below", "p-red"), unsafe_allow_html=True)
+else:
+    st.caption("No 5m+15m bearish setups active yet (unlocks >= 09:35 IST).")
 
 
 
 
 
-st.divider()
-st.markdown("#### 🛢️ MCX Commodity Live Radar (30m Red Bar + Pinned SL Guard)")
+st.markdown("<div class='mk-sec-bar sec-blue'>🛢️ MCX COMMODITY LIVE RADAR · 30M RED BAR & PINNED SL GUARD</div>", unsafe_allow_html=True)
 mcx_list = scan_mcx_30m()
 if mcx_list:
     m_cols = st.columns(len(mcx_list))
     for col, m in zip(m_cols, mcx_list):
-        with col:
-            st.markdown(
-                f"<div class='mk-card mk-card-mcx'>"
-                f"<b>{m['Name']}</b> <span class='mk-badge b-blue'>{m['Signal']}</span>"
-                f"<div style='font-size:18px;font-weight:700;'>{m['Spot']:,.2f}</div>"
-                f"<div class='mk-sub'>30m RB: {m['RB_Lo']}–{m['RB_Hi']} | 5EMA: {m['EMA5']} | ST: {m['ST']}{m['ST_Dir']}</div>"
-                f"<div class='mk-sub'>Suggested Pin SL: <b>{m['PinSL']}</b></div>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
+        sig_cls = "p-green" if "BULLISH" in m["Signal"] else ("p-red" if "BEARISH" in m["Signal"] else "p-blue")
+        card_cls = "mk-card-above" if "BULLISH" in m["Signal"] else ("mk-card-below" if "BEARISH" in m["Signal"] else "")
+        col.markdown(
+            f"<div class='mk-card {card_cls}'>"
+            f"<div style='display:flex;justify-content:space-between;align-items:center;'>"
+            f"<b style='font-size:13px;color:#f8fafc;'>{m['Name']}</b>"
+            f"<span class='mk-pill {sig_cls}'>{m['Signal']}</span></div>"
+            f"<div style='font-size:16px;font-weight:800;color:#ffffff;margin:2px 0;'>{m['Spot']:,.2f}</div>"
+            f"<div class='mk-meta'>30m RB: {m['RB_Lo']}–{m['RB_Hi']} · 5EMA: {m['EMA5']} · ST: {m['ST']}{m['ST_Dir']}</div>"
+            f"<div class='mk-meta'>Suggested Pin SL: <b style='color:#fbbf24;'>{m['PinSL']}</b></div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
 
 g1, g2, g3 = st.columns([1.2, 1.2, 1.2])
 with g1:
-    pin_sym = st.text_input("Pin SL Guard Symbol", placeholder="e.g. CRUDEOIL or SBIN")
+    pin_sym = st.text_input("Pin SL Guard Symbol", placeholder="CRUDEOIL or SBIN")
 with g2:
     pin_sl_price = st.number_input("Pinned Spot SL Level", min_value=0.0, value=0.0, step=0.5)
 with g3:
@@ -431,10 +194,7 @@ with g3:
 
 if pin_sym.strip() and pin_sl_price > 0:
     sym_u = pin_sym.strip().upper()
-    live_px = None
-    for m in mcx_list:
-        if m["Name"] == sym_u:
-            live_px = m["Spot"]
+    live_px = next((m["Spot"] for m in mcx_list if m["Name"] == sym_u), None)
     if live_px is None and not movers_df.empty:
         hit = movers_df[movers_df["Symbol"] == sym_u]
         if not hit.empty:
@@ -445,22 +205,27 @@ if pin_sym.strip() and pin_sl_price > 0:
             pin_dir.startswith("Above") and live_px >= pin_sl_price
         )
         if breached:
-            st.error(f"🚨 PIN SL BREACHED on {sym_u}! Live: {live_px} | Pin SL: {pin_sl_price}")
+            st.markdown(
+                f"<div class='mk-sec-bar sec-red'>🚨 PIN SL BREACHED ON {sym_u} · LIVE: {live_px} | PIN SL: {pin_sl_price}</div>",
+                unsafe_allow_html=True,
+            )
             components.html(
                 f"<script>window.speechSynthesis.speak(new SpeechSynthesisUtterance('Alert! Pin stop loss hit on {sym_u}'));</script>",
                 height=0,
             )
         else:
-            st.success(f"✅ {sym_u} Safe | Live: {live_px} vs Pin SL: {pin_sl_price}")
+            st.markdown(
+                f"<div class='mk-sec-bar sec-green'>✅ {sym_u} SAFE · LIVE: {live_px} VS PIN SL: {pin_sl_price}</div>",
+                unsafe_allow_html=True,
+            )
 
-st.divider()
-st.subheader("📸 Auto-OCR Trade Journal (Single Master Sheet)")
+st.markdown("<div class='mk-sec-bar sec-green'>📸 AUTO-OCR TRADE JOURNAL · SINGLE GOOGLE DRIVE MASTER SHEET</div>", unsafe_allow_html=True)
 
 j_col1, j_col2 = st.columns([1, 1])
 with j_col1:
     paste_res = paste_image_button("📋 Paste Tradebook Screenshot (Ctrl+V)", key="paste_tb")
 with j_col2:
-    up_file = st.file_uploader("Or Upload Screenshot / CSV / Excel", type=["png", "jpg", "jpeg", "csv", "xlsx"])
+    up_file = st.file_uploader("Upload Screenshot / CSV / Excel", type=["png", "jpg", "jpeg", "csv", "xlsx"])
 
 pasted_img = paste_res.image_data if paste_res.image_data is not None else None
 if pasted_img is None and up_file is not None and up_file.name.lower().endswith((".png", ".jpg", ".jpeg")):
@@ -474,7 +239,7 @@ if pasted_img is not None or up_file is not None:
         parsed_df = parse_icici_any(pil_image=pasted_img, uploaded_file=up_file)
 
     if parsed_df.empty:
-        st.warning("No completed Buy/Sell pairs found. Ensure Contract, Buy/Sell, Qty, and Trade Price are visible.")
+        st.caption("No completed Buy/Sell pairs found. Ensure Contract, Buy/Sell, Qty, and Trade Price are visible.")
     else:
         edited_df = st.data_editor(parsed_df, num_rows="dynamic", use_container_width=True)
         edited_df["Points"] = (edited_df["Sell Price"] - edited_df["Buy Price"]).round(2)
@@ -501,7 +266,3 @@ if not hist_df.empty:
     st.dataframe(hist_df, use_container_width=True)
 
 
-
-
-
-            
