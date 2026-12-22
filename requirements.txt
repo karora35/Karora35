@@ -4,5 +4,5 @@ numpy
 yfinance
 requests
 easyocr
-
+streamlit-paste-button
 
