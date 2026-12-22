@@ -12,6 +12,10 @@ JOURNAL_CSV = "mahakaal_trade_journal.csv"
 def load_ocr_reader():
     return easyocr.Reader(["en"], gpu=False)
 
+def clean_ocr_num(tok: str) -> str:
+    # Fix common OCR letter-for-digit swaps inside numeric tokens
+    return tok.replace(",", "").replace("O", "0").replace("o", "0").replace("C", "0").replace("c", "0").replace("s", "5").replace("S", "5").replace("I", "1").replace("l", "1")
+
 def detect_pill_side(img_np: np.ndarray, y_min: float, y_max: float, x_left: float, x_right: float) -> str:
     h, w, _ = img_np.shape
     y1, y2 = max(0, int(y_min)), min(h, int(y_max))
@@ -45,65 +49,90 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
             "y": sum(ys) / 4.0,
             "x_min": min(xs),
             "x_max": max(xs),
+            "h": max(ys) - min(ys),
             "text": text.strip(),
         })
 
-    # Match any left-column anchor starting with OPT- (even if OCR splits the rest of the string)
-    anchor_re = re.compile(r"^OPT[\s\-_\.]", re.I)
-    anchors = [t for t in tokens if anchor_re.search(t["text"]) and t["x_min"] < img_np.shape[1] * 0.25]
+    # Match any token containing OPT- in the left 30% of the image (even if preceded by "Nfo ")
+    anchors = [t for t in tokens if re.search(r"OPT[\s\-_\.]", t["text"], re.I) and t["x_min"] < img_np.shape[1] * 0.30]
     anchors.sort(key=lambda a: a["y"])
 
     raw_legs = []
-    debug_rows = []
-    date_re = re.compile(r"\d{2}[\s\-_\.][A-Za-z]{3}[\s\-_\.]\d{4}")
+    date_re = re.compile(r"(\d{2})[\s\-_\.]*([A-Za-z]{3})[\s\-_\.]*(\d{4})")
+    contract_re = re.compile(
+        r"OPT[\s\-_\.]*([A-Z0-9]+)[\s\-_\.]*(\d{2}[\s\-_\.]*[A-Z]{3}[\s\-_\.]*[0-9OC]{4})[\s\-_\.]*([0-9OCS]+)[\s\-_\.]*(CE|PE)",
+        re.I,
+    )
 
     for idx, anchor in enumerate(anchors):
-        y_min = (anchors[idx - 1]["y"] + anchor["y"]) / 2.0 if idx > 0 else max(0, anchor["y"] - 55)
-        y_max = (anchor["y"] + anchors[idx + 1]["y"]) / 2.0 if idx + 1 < len(anchors) else min(img_np.shape[0], anchor["y"] + 55)
+        # Use tight half-gap capped at 38px so adjacent rows never merge
+        prev_gap = (anchor["y"] - anchors[idx - 1]["y"]) / 2.0 if idx > 0 else 38.0
+        next_gap = (anchors[idx + 1]["y"] - anchor["y"]) / 2.0 if idx + 1 < len(anchors) else 38.0
+        y_min = anchor["y"] - min(prev_gap, 38.0)
+        y_max = anchor["y"] + min(next_gap, 38.0)
 
         row_tokens = [t for t in tokens if y_min <= t["y"] <= y_max]
         row_tokens.sort(key=lambda t: t["x"])
         row_text = " ".join(t["text"] for t in row_tokens)
-        debug_rows.append(row_text)
 
-        # Clean common OCR swaps in contract name (O->0 in strike/year)
-        clean_row = row_text.upper()
-        m_contract = re.search(
-            r"OPT[\s\-_\.]+([A-Z0-9]+)[\s\-_\.]+(\d{2}[\s\-_\.]+[A-Z]{3}[\s\-_\.]+[0-9O]{4})[\s\-_\.]+([0-9O]+)[\s\-_\.]+(CE|PE)",
-            clean_row,
-        )
+        m_contract = contract_re.search(row_text.upper())
         if not m_contract:
             continue
 
         symbol = m_contract.group(1)
-        expiry = re.sub(r"[\s_\.]+", "-", m_contract.group(2)).replace("O", "0")
-        strike = m_contract.group(3).replace("O", "0")
+        expiry = clean_ocr_num(re.sub(r"[\s_\.]+", "-", m_contract.group(2)))
+        strike = clean_ocr_num(m_contract.group(3))
         opt_type = m_contract.group(4)
         strike_type = f"{strike} {opt_type}"
 
-        m_date = date_re.search(row_text)
-        trade_date = re.sub(r"[\s_\.]+", "-", m_date.group(0)) if m_date else pd.Timestamp.now().strftime("%d-%b-%Y")
+        # Search date ONLY to the right of the contract column so we don't grab expiry date
+        right_of_contract = [t for t in row_tokens if t["x"] > anchor["x_max"] - 10]
+        right_str = " ".join(t["text"] for t in right_of_contract)
+
+        m_date = date_re.search(right_str)
+        trade_date = f"{m_date.group(1)}-{m_date.group(2).capitalize()}-{m_date.group(3)}" if m_date else pd.Timestamp.now().strftime("%d-%b-%Y")
 
         side = ""
-        if re.search(r"\bSell\b", row_text, re.I):
+        if re.search(r"\bSell\b", right_str, re.I):
             side = "SELL"
-        elif re.search(r"\bBuy\b", row_text, re.I):
+        elif re.search(r"\bBuy\b", right_str, re.I):
             side = "BUY"
 
-        date_tok = next((t for t in row_tokens if date_re.search(t["text"])), None)
+        date_tok = next((t for t in right_of_contract if date_re.search(t["text"])), None)
         if not side and date_tok:
             side = detect_pill_side(img_np, y_min, y_max, date_tok["x_max"], date_tok["x_max"] + 260)
         if not side:
             continue
 
+        # Extract numbers strictly after the Date token
         cutoff_x = date_tok["x_max"] if date_tok else anchor["x_max"]
-        right_tokens = [t["text"] for t in row_tokens if t["x"] > cutoff_x]
-        nums = [float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*\.?\d*", " ".join(right_tokens))]
+        num_tokens = [t["text"] for t in row_tokens if t["x"] > cutoff_x]
+        raw_nums = re.findall(r"[0-9OCcSs][0-9OCcSs,\.]*", " ".join(num_tokens))
+        nums = []
+        for rn in raw_nums:
+            cleaned = clean_ocr_num(rn)
+            try:
+                nums.append(float(cleaned))
+            except ValueError:
+                pass
 
-        if len(nums) >= 3:
-            qty = int(nums[0])
+        if len(nums) >= 4:
+            # ICICI columns: [0]=Qty, [1]=LTP, [2]=Trade Price, [3]=Trade Value, [4]=Brokerage
+            qty = int(round(nums[0]))
             trade_price = nums[2]
+            trade_value = nums[3]
             brokerage = nums[4] if len(nums) >= 5 else 20.0
+
+            # Self-healing check using Trade Value = Qty * Trade Price
+            if trade_value > 0 and trade_price > 0:
+                expected_qty = round(trade_value / trade_price)
+                if expected_qty > 0 and abs(expected_qty * trade_price - trade_value) < 1.0 and qty != expected_qty:
+                    qty = int(expected_qty)
+                elif qty > 0:
+                    expected_price = round(trade_value / qty, 2)
+                    if abs(qty * expected_price - trade_value) < 1.0 and abs(trade_price - expected_price) > 0.05:
+                        trade_price = expected_price
+
             raw_legs.append({
                 "Date": trade_date,
                 "Symbol": symbol,
@@ -111,17 +140,11 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
                 "Expiry": expiry,
                 "Side": side,
                 "Qty": qty,
-                "Price": trade_price,
-                "Brokerage": brokerage,
+                "Price": round(trade_price, 2),
+                "Brokerage": round(brokerage, 2),
             })
 
-    paired_df = pair_option_legs(pd.DataFrame(raw_legs))
-    if paired_df.empty:
-        with st.expander("🔍 OCR Debug Log (Click to see what OCR read)"):
-            st.write("Anchors found:", len(anchors))
-            st.write("Extracted single legs:", raw_legs)
-            st.write("Raw OCR rows:", debug_rows)
-    return paired_df
+    return pair_option_legs(pd.DataFrame(raw_legs))
 
 def pair_option_legs(df_legs: pd.DataFrame) -> pd.DataFrame:
     if df_legs.empty:
