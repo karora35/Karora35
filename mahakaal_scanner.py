@@ -18,16 +18,12 @@ st.markdown("""
     .stApp { background-color: #070b0e; color: #e2e8f0; font-family: 'Inter', sans-serif; }
     header[data-testid="stHeader"] { display: none; }
     .block-container { padding: 0.75rem 1.2rem 2rem 1.2rem; max-width: 100%; }
-
-    /* Force dark theme on all Streamlit inputs, tables, and uploaders (no white patches) */
     div[data-baseweb="input"], div[data-baseweb="select"] > div, .stTextInput input, .stNumberInput input, .stDateInput input {
         background-color: #0e151b !important; color: #e2e8f0 !important; border: 1px solid #1e2d38 !important; font-size: 13px !important;
     }
     label, .stWidgetLabel p { color: #8fa3b0 !important; font-size: 11px !important; text-transform: uppercase; letter-spacing: 0.5px; }
     [data-testid="stFileUploader"] section { background-color: #0e151b !important; border: 1px dashed #233642 !important; color: #94a3b8 !important; }
     [data-testid="stDataFrame"], [data-testid="stDataEditor"] { background-color: #0e151b !important; border: 1px solid #1c2a35; border-radius: 8px; }
-
-    /* Compact Section Headers */
     .mk-header {
         display: flex; justify-content: space-between; align-items: center;
         background: linear-gradient(90deg, #0b1917 0%, #0d131a 55%, #1c0f13 100%);
@@ -43,12 +39,7 @@ st.markdown("""
     .sec-amber { background: rgba(245,158,11,0.12); color: #fbbf24; border-left: 3px solid #f59e0b; }
     .sec-red { background: rgba(239,68,68,0.12); color: #f87171; border-left: 3px solid #ef4444; }
     .sec-blue { background: rgba(56,189,248,0.12); color: #7dd3fc; border-left: 3px solid #38bdf8; }
-
-    /* Dark Glass Radar Cards */
-    .mk-card {
-        background: #0d141a; border: 1px solid #1b2832; border-radius: 8px;
-        padding: 10px 12px; margin-bottom: 8px;
-    }
+    .mk-card { background: #0d141a; border: 1px solid #1b2832; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
     .mk-card-above { background: linear-gradient(160deg, #0b1d19, #0c1318); border-color: #163b32; }
     .mk-card-within { background: linear-gradient(160deg, #1d180c, #0c1318); border-color: #3d3014; }
     .mk-card-below { background: linear-gradient(160deg, #1f0e12, #0c1318); border-color: #421922; }
@@ -62,7 +53,6 @@ st.markdown("""
         background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);
         padding: 5px 8px; border-radius: 5px; font-size: 12px; font-weight: 700; color: #f1f5f9; margin-top: 5px;
     }
-    /* Visual Red Bar Range Track */
     .rb-track { height: 5px; background: #1e293b; border-radius: 3px; position: relative; margin: 6px 0; }
     .rb-zone { height: 5px; background: #e11d48; border-radius: 3px; width: 40%; margin-left: 30%; }
     .rb-dot { width: 9px; height: 9px; border-radius: 50%; background: #facc15; position: absolute; top: -2px; }
@@ -79,12 +69,9 @@ NSE_UNIVERSE = [
     "TATASTEEL", "JSWSTEEL", "HINDALCO", "VEDL", "SAIL", "NTPC", "POWERGRID",
     "COALINDIA", "ONGC", "BPCL", "SRF", "PIIND", "BLUESTARCO", "VOLTAS", "INDIGO"
 ]
-
 MCX_COMMODITIES = {
-    "CRUDEOIL": {"ticker": "CL=F", "lot": 100, "step": 50},
-    "NATURALGAS": {"ticker": "NG=F", "lot": 1250, "step": 5},
-    "GOLD": {"ticker": "GC=F", "lot": 100, "step": 100},
-    "SILVER": {"ticker": "SI=F", "lot": 30, "step": 250},
+    "CRUDEOIL": {"ticker": "CL=F"}, "NATURALGAS": {"ticker": "NG=F"},
+    "GOLD": {"ticker": "GC=F"}, "SILVER": {"ticker": "SI=F"},
 }
 
 @st.cache_data(ttl=1800)
@@ -100,32 +87,19 @@ def fetch_nse_ban_list() -> set:
 def compute_indicators(df: pd.DataFrame, st_period: int = 14, st_mult: float = 2.2) -> pd.DataFrame:
     df = df.copy()
     hl2 = (df["High"] + df["Low"]) / 2.0
-    tr = pd.concat([
-        df["High"] - df["Low"],
-        (df["High"] - df["Close"].shift(1)).abs(),
-        (df["Low"] - df["Close"].shift(1)).abs(),
-    ], axis=1).max(axis=1)
+    tr = pd.concat([df["High"] - df["Low"], (df["High"] - df["Close"].shift(1)).abs(), (df["Low"] - df["Close"].shift(1)).abs()], axis=1).max(axis=1)
     atr = tr.ewm(alpha=1 / st_period, adjust=False).mean()
     upper, lower = hl2 + st_mult * atr, hl2 - st_mult * atr
-    st_dir = np.ones(len(df), dtype=int)
-    st_val = np.zeros(len(df), dtype=float)
-
+    st_dir, st_val = np.ones(len(df), dtype=int), np.zeros(len(df), dtype=float)
     for i in range(1, len(df)):
-        if df["Close"].iloc[i] > upper.iloc[i - 1]:
-            st_dir[i] = 1
-        elif df["Close"].iloc[i] < lower.iloc[i - 1]:
-            st_dir[i] = -1
+        if df["Close"].iloc[i] > upper.iloc[i - 1]: st_dir[i] = 1
+        elif df["Close"].iloc[i] < lower.iloc[i - 1]: st_dir[i] = -1
         else:
             st_dir[i] = st_dir[i - 1]
-            if st_dir[i] == 1 and lower.iloc[i] < lower.iloc[i - 1]:
-                lower.iloc[i] = lower.iloc[i - 1]
-            if st_dir[i] == -1 and upper.iloc[i] > upper.iloc[i - 1]:
-                upper.iloc[i] = upper.iloc[i - 1]
+            if st_dir[i] == 1 and lower.iloc[i] < lower.iloc[i - 1]: lower.iloc[i] = lower.iloc[i - 1]
+            if st_dir[i] == -1 and upper.iloc[i] > upper.iloc[i - 1]: upper.iloc[i] = upper.iloc[i - 1]
         st_val[i] = lower.iloc[i] if st_dir[i] == 1 else upper.iloc[i]
-
-    df["EMA5"] = df["Close"].ewm(span=5, adjust=False).mean()
-    df["ST_DIR"] = st_dir
-    df["ST_VAL"] = st_val
+    df["EMA5"], df["ST_DIR"], df["ST_VAL"] = df["Close"].ewm(span=5, adjust=False).mean(), st_dir, st_val
     return df
 
 def get_strike_step(spot: float) -> float:
@@ -138,6 +112,28 @@ def est_option_prem(spot: float, strike: float, opt_type: str, iv_pct: float = 2
     nd1, nd2 = 0.5 * (1.0 + math.erf(d1 / math.sqrt(2.0))), 0.5 * (1.0 + math.erf(d2 / math.sqrt(2.0)))
     prem = (spot * nd1 - strike * nd2) if opt_type == "CE" else (strike * (1.0 - nd2) - spot * (1.0 - nd1))
     return round(max(prem, 0.5), 1)
+
+
+
+
+
+
+def eval_replay_outcome(rest_df: pd.DataFrame, spot: float, spot_sl: float, is_buy: bool, is_bull: bool) -> str:
+    if rest_df.empty:
+        return "OPEN"
+    hi_after = float(rest_df["High"].max())
+    lo_after = float(rest_df["Low"].min())
+    if is_buy:
+        if is_bull:
+            hit_sl = lo_after <= spot_sl
+            hit_tgt = (hi_after - spot) / spot >= 0.0085
+        else:
+            hit_sl = hi_after >= spot_sl
+            hit_tgt = (spot - lo_after) / spot >= 0.0085
+        return "TARGET" if (hit_tgt and not hit_sl) else ("SL HIT" if hit_sl else "OPEN")
+    else:
+        hit_sl = (lo_after <= spot_sl) if is_bull else (hi_after >= spot_sl)
+        return "SL HIT" if hit_sl else "TARGET"
 
 @st.cache_data(ttl=120)
 def scan_nse_mtf(replay_date: dt.date | None = None, custom_symbols: list[str] | None = None):
@@ -169,115 +165,145 @@ def scan_nse_mtf(replay_date: dt.date | None = None, custom_symbols: list[str] |
         target_day = replay_date if is_replay else raw.index[-1].date()
         day_df = raw[raw.index.date == target_day]
         day_15m = df_15m[df_15m.index.date == target_day]
-        if len(day_df) < 4 or day_15m.empty:
+        if len(day_df) < 5 or day_15m.empty:
             continue
 
         day_open = float(day_df["Open"].iloc[0])
-        curr_bar = day_df.iloc[-1]
-        spot = float(curr_bar["Close"])
-        ema5 = float(curr_bar["EMA5"])
-        st_dir = int(curr_bar["ST_DIR"])
-        st_val = float(curr_bar["ST_VAL"])
-        day_chg = ((spot - day_open) / day_open) * 100.0
-        movers.append({"Symbol": sym, "Spot": round(spot, 2), "Chg%": round(day_chg, 2)})
+        last_spot = float(day_df["Close"].iloc[-1])
+        final_chg = ((last_spot - day_open) / day_open) * 100.0
+        movers.append({"Symbol": sym, "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2)})
 
-        c15 = float(day_15m["Close"].iloc[-1])
-        ema15 = float(day_15m["EMA5"].iloc[-1])
-        st15_dir = int(day_15m["ST_DIR"].iloc[-1])
+        eval_indices = range(4, len(day_df) - 1) if is_replay else [len(day_df) - 1]
+        matched_sym = False
 
-        bar_time = curr_bar.name.time()
-        use_s2 = bar_time >= dt.time(13, 0)
-        sess_tag = "S2" if use_s2 else "S1"
-        rb_window = day_df.between_time("12:45", "13:15") if use_s2 else day_df.between_time("09:15", "09:35")
-        red_bars = rb_window[rb_window["Close"] < rb_window["Open"]]
-        if red_bars.empty:
-            continue
+        for idx in eval_indices:
+            if matched_sym:
+                break
+            curr_bar = day_df.iloc[idx]
+            bar_time = curr_bar.name.time()
+            if bar_time < dt.time(9, 35) or bar_time > dt.time(15, 5):
+                continue
 
-        rb = red_bars.iloc[0]
-        rb_hi, rb_lo = float(rb["High"]), float(rb["Low"])
-        rb_mid = (rb_hi + rb_lo) / 2.0
-        rb_width_pct = ((rb_hi - rb_lo) / rb_lo) * 100.0
-        if rb_width_pct < 0.45:
-            continue
+            spot = float(curr_bar["Close"])
+            ema5 = float(curr_bar["EMA5"])
+            st_dir = int(curr_bar["ST_DIR"])
+            st_val = float(curr_bar["ST_VAL"])
+            day_chg = ((spot - day_open) / day_open) * 100.0
 
-        step = get_strike_step(spot)
-        atm = round(spot / step) * step
-        iv_est = max(18.0, min(42.0, rb_width_pct * 24.0))
-        sig_time = curr_bar.name.strftime("%H:%M")
+            sub_15m = day_15m[day_15m.index <= curr_bar.name]
+            if sub_15m.empty:
+                continue
+            c15 = float(sub_15m["Close"].iloc[-1])
+            ema15 = float(sub_15m["EMA5"].iloc[-1])
+            st15_dir = int(sub_15m["ST_DIR"].iloc[-1])
 
-        prev_close = float(day_df["Close"].iloc[-2])
-        two_bar_up = spot > rb_hi and prev_close > rb_hi
-        two_bar_dn = spot < rb_lo and prev_close < rb_lo
-        ext_ratio = abs(spot - rb_mid) / max(rb_hi - rb_lo, 0.01)
+            use_s2 = bar_time >= dt.time(13, 0)
+            sess_tag = "S2" if use_s2 else "S1"
+            rb_window = day_df.iloc[:idx + 1].between_time("12:45", "13:15") if use_s2 else day_df.iloc[:idx + 1].between_time("09:15", "09:35")
+            red_bars = rb_window[rb_window["Close"] < rb_window["Open"]]
+            if red_bars.empty:
+                continue
 
-        if (is_replay or bar_time >= dt.time(9, 35)) and rb_width_pct >= 0.70 and abs(day_chg) >= 1.25:
-            if two_bar_up and spot > ema5 and st_dir == 1 and c15 > ema15 and st15_dir == 1:
-                if ext_ratio <= 1.0 and iv_est <= 32.0:
+            rb = red_bars.iloc[0]
+            rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
+            rb_mid = (rb_hi + rb_lo) / 2.0
+            rb_width_pct = ((rb_hi - rb_lo) / rb_lo) * 100.0
+            if rb_width_pct < 0.45:
+                continue
+
+            step = get_strike_step(spot)
+            atm = round(spot / step) * step
+            iv_est = max(18.0, min(42.0, rb_width_pct * 24.0))
+            sig_time = curr_bar.name.strftime("%H:%M")
+
+            prev_close = float(day_df["Close"].iloc[idx - 1])
+            two_bar_up = spot > rb_hi and prev_close > rb_hi
+            two_bar_dn = spot < rb_lo and prev_close < rb_lo
+            ext_ratio = abs(spot - rb_mid) / max(rb_hi - rb_lo, 0.01)
+            rest_df = day_df.iloc[idx + 1:] if is_replay else pd.DataFrame()
+
+            # ROUTE A: 5m + 15m MTF Option Buying (Momentum >= 1.15% & RB >= 0.50%)
+            if rb_width_pct >= 0.50 and abs(day_chg) >= 1.15:
+                if two_bar_up and spot > ema5 and st_dir == 1 and c15 > ema15 and st15_dir == 1 and ext_ratio <= 1.25 and iv_est <= 32.0:
                     prem = max(10.0, est_option_prem(spot, atm, "CE", iv_est))
+                    out = eval_replay_outcome(rest_df, spot, rb_lo, True, True) if is_replay else ""
                     buy_setups.append({
-                        "Symbol": sym, "Spot": spot, "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-                        "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} BUY CE @{sig_time} (5m+15m)",
+                        "Symbol": sym, "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
+                        "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} BUY CE @{sig_time}",
                         "Action": f"BUY {int(atm) if atm.is_integer() else atm} CE @ ~₹{prem}",
                         "Tgt": round(prem * 1.45, 1), "SL": round(prem * 0.65, 1), "SpotSL": round(rb_lo, 2),
-                        "Score": abs(day_chg) + rb_width_pct
+                        "Outcome": out, "Score": abs(final_chg) + rb_width_pct
                     })
-            elif two_bar_dn and spot < ema5 and st_dir == -1 and c15 < ema15 and st15_dir == -1:
-                if ext_ratio <= 1.0 and iv_est <= 32.0:
+                    matched_sym = True
+                elif two_bar_dn and spot < ema5 and st_dir == -1 and c15 < ema15 and st15_dir == -1 and ext_ratio <= 1.25 and iv_est <= 32.0:
                     prem = max(10.0, est_option_prem(spot, atm, "PE", iv_est))
+                    out = eval_replay_outcome(rest_df, spot, rb_hi, True, False) if is_replay else ""
                     buy_setups.append({
-                        "Symbol": sym, "Spot": spot, "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-                        "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} BUY PE @{sig_time} (5m+15m)",
+                        "Symbol": sym, "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
+                        "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} BUY PE @{sig_time}",
                         "Action": f"BUY {int(atm) if atm.is_integer() else atm} PE @ ~₹{prem}",
                         "Tgt": round(prem * 1.45, 1), "SL": round(prem * 0.65, 1), "SpotSL": round(rb_hi, 2),
-                        "Score": abs(day_chg) + rb_width_pct
+                        "Outcome": out, "Score": abs(final_chg) + rb_width_pct
                     })
+                    matched_sym = True
 
-        if sym in {b["Symbol"] for b in buy_setups}:
-            continue
+            # ROUTE B: Extended / High-IV Safe Option Selling
+            if not matched_sym and (ext_ratio > 1.25 or iv_est > 32.0):
+                if two_bar_up and spot > ema5 and st_dir == 1 and c15 > ema15 and st15_dir == 1:
+                    strike = math.floor((rb_lo * 0.9965) / step) * step
+                    prem = max(7.0, est_option_prem(spot, strike, "PE", iv_est))
+                    spot_sl = round(rb_lo * 0.9965, 2)
+                    out = eval_replay_outcome(rest_df, spot, spot_sl, False, True) if is_replay else ""
+                    sell_setups.append({
+                        "Symbol": sym, "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
+                        "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} SAFE SELL PE @{sig_time}",
+                        "Action": f"SELL {int(strike) if strike.is_integer() else strike} PE @ ~₹{prem}",
+                        "Tgt": round(prem * 0.45, 1), "SL": round(prem * 1.65, 1), "SpotSL": spot_sl,
+                        "Outcome": out, "Score": rb_width_pct
+                    })
+                    matched_sym = True
+                elif two_bar_dn and spot < ema5 and st_dir == -1 and c15 < ema15 and st15_dir == -1:
+                    strike = math.ceil((rb_hi * 1.0035) / step) * step
+                    prem = max(7.0, est_option_prem(spot, strike, "CE", iv_est))
+                    spot_sl = round(rb_hi * 1.0035, 2)
+                    out = eval_replay_outcome(rest_df, spot, spot_sl, False, False) if is_replay else ""
+                    sell_setups.append({
+                        "Symbol": sym, "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
+                        "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} SAFE SELL CE @{sig_time}",
+                        "Action": f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}",
+                        "Tgt": round(prem * 0.45, 1), "SL": round(prem * 1.65, 1), "SpotSL": spot_sl,
+                        "Outcome": out, "Score": rb_width_pct
+                    })
+                    matched_sym = True
 
-        if (is_replay or bar_time >= dt.time(9, 35)) and (ext_ratio > 1.0 or iv_est > 32.0):
-            if two_bar_up and spot > ema5 and st_dir == 1 and c15 > ema15 and st15_dir == 1:
-                strike = math.floor((rb_lo * 0.9965) / step) * step
-                prem = max(7.0, est_option_prem(spot, strike, "PE", iv_est))
-                sell_setups.append({
-                    "Symbol": sym, "Spot": spot, "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-                    "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} SAFE SELL PE @{sig_time}",
-                    "Action": f"SELL {int(strike) if strike.is_integer() else strike} PE @ ~₹{prem}",
-                    "Tgt": round(prem * 0.45, 1), "SL": round(prem * 1.65, 1), "SpotSL": round(rb_lo * 0.9965, 2),
-                    "Score": rb_width_pct
-                })
-            elif two_bar_dn and spot < ema5 and st_dir == -1 and c15 < ema15 and st15_dir == -1:
-                strike = math.ceil((rb_hi * 1.0035) / step) * step
-                prem = max(7.0, est_option_prem(spot, strike, "CE", iv_est))
-                sell_setups.append({
-                    "Symbol": sym, "Spot": spot, "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-                    "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} SAFE SELL CE @{sig_time}",
-                    "Action": f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}",
-                    "Tgt": round(prem * 0.45, 1), "SL": round(prem * 1.65, 1), "SpotSL": round(rb_hi * 1.0035, 2),
-                    "Score": rb_width_pct
-                })
-
-        elif (is_replay or bar_time >= dt.time(10, 0)) and abs(day_chg) < 1.0 and rb_lo <= spot <= rb_hi:
-            if spot <= ema5 and spot <= rb_mid and st_dir == -1 and c15 <= ema15 and st15_dir == -1:
-                strike = math.ceil((rb_hi * 1.0035) / step) * step
-                prem = max(7.0, est_option_prem(spot, strike, "CE", iv_est))
-                sell_setups.append({
-                    "Symbol": sym, "Spot": spot, "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-                    "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} SAFE SELL CE @{sig_time} (MTF)",
-                    "Action": f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}",
-                    "Tgt": round(prem * 0.45, 1), "SL": round(prem * 1.65, 1), "SpotSL": round(rb_hi * 1.0035, 2),
-                    "Score": 1.0 - abs(day_chg)
-                })
-            elif spot >= ema5 and spot >= rb_mid and st_dir == 1 and c15 >= ema15 and st15_dir == 1:
-                strike = math.floor((rb_lo * 0.9965) / step) * step
-                prem = max(7.0, est_option_prem(spot, strike, "PE", iv_est))
-                sell_setups.append({
-                    "Symbol": sym, "Spot": spot, "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-                    "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} SAFE SELL PE @{sig_time} (MTF)",
-                    "Action": f"SELL {int(strike) if strike.is_integer() else strike} PE @ ~₹{prem}",
-                    "Tgt": round(prem * 0.45, 1), "SL": round(prem * 1.65, 1), "SpotSL": round(rb_lo * 0.9965, 2),
-                    "Score": 1.0 - abs(day_chg)
-                })
+            # ROUTE C: Within-Range MTF Safe Selling (>= 10:00 IST, < 1.0% drift)
+            if not matched_sym and bar_time >= dt.time(10, 0) and abs(day_chg) < 1.0 and rb_lo <= spot <= rb_hi:
+                if spot <= ema5 and spot <= rb_mid and st_dir == -1 and c15 <= ema15 and st15_dir == -1:
+                    strike = math.ceil((rb_hi * 1.0035) / step) * step
+                    prem = max(7.0, est_option_prem(spot, strike, "CE", iv_est))
+                    spot_sl = round(rb_hi * 1.0035, 2)
+                    out = eval_replay_outcome(rest_df, spot, spot_sl, False, False) if is_replay else ""
+                    sell_setups.append({
+                        "Symbol": sym, "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
+                        "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} SAFE SELL CE @{sig_time}",
+                        "Action": f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}",
+                        "Tgt": round(prem * 0.45, 1), "SL": round(prem * 1.65, 1), "SpotSL": spot_sl,
+                        "Outcome": out, "Score": 1.0 - abs(day_chg)
+                    })
+                    matched_sym = True
+                elif spot >= ema5 and spot >= rb_mid and st_dir == 1 and c15 >= ema15 and st15_dir == 1:
+                    strike = math.floor((rb_lo * 0.9965) / step) * step
+                    prem = max(7.0, est_option_prem(spot, strike, "PE", iv_est))
+                                        spot_sl = round(rb_lo * 0.9965, 2)
+                    out = eval_replay_outcome(rest_df, spot, spot_sl, False, True) if is_replay else ""
+                    sell_setups.append({
+                        "Symbol": sym, "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
+                        "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} SAFE SELL PE @{sig_time}",
+                        "Action": f"SELL {int(strike) if strike.is_integer() else strike} PE @ ~₹{prem}",
+                        "Tgt": round(prem * 0.45, 1), "SL": round(prem * 1.65, 1), "SpotSL": spot_sl,
+                        "Outcome": out, "Score": 1.0 - abs(day_chg)
+                    })
+                    matched_sym = True
 
     buy_setups.sort(key=lambda x: x["Score"], reverse=True)
     sell_setups.sort(key=lambda x: x["Score"], reverse=True)
@@ -294,40 +320,34 @@ def scan_mcx_30m():
             raw.columns = raw.columns.get_level_values(0)
         raw.index = raw.index.tz_convert(IST)
         raw = compute_indicators(raw, 14, 2.2)
-
         today_df = raw[raw.index.date == raw.index[-1].date()]
         if today_df.empty:
             continue
         red_bars = today_df[today_df["Close"] < today_df["Open"]]
         if red_bars.empty:
             continue
-        rb = red_bars.iloc[0]
-        curr = today_df.iloc[-1]
-        spot = float(curr["Close"])
-        rb_hi, rb_lo = float(rb["High"]), float(rb["Low"])
+        rb, curr = red_bars.iloc[0], today_df.iloc[-1]
+        spot, rb_hi, rb_lo = float(curr["Close"]), round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
         direction = (
             "BULLISH (CE / SELL PE)" if spot > rb_hi and curr["ST_DIR"] == 1
             else "BEARISH (PE / SELL CE)" if spot < rb_lo and curr["ST_DIR"] == -1
             else "INSIDE 30m RB (WAIT)"
         )
         mcx_cards.append({
-            "Name": name,
-            "Spot": round(spot, 2),
-            "RB_Lo": round(rb_lo, 2),
-            "RB_Hi": round(rb_hi, 2),
-            "EMA5": round(float(curr["EMA5"]), 2),
-            "ST": round(float(curr["ST_VAL"]), 2),
-            "ST_Dir": "↑" if curr["ST_DIR"] == 1 else "↓",
-            "Signal": direction,
-            "PinSL": round(rb_lo if curr["ST_DIR"] == 1 else rb_hi, 2),
+            "Name": name, "Spot": round(spot, 2), "RB_Lo": rb_lo, "RB_Hi": rb_hi,
+            "EMA5": round(float(curr["EMA5"]), 2), "ST": round(float(curr["ST_VAL"]), 2),
+            "ST_Dir": "↑" if curr["ST_DIR"] == 1 else "↓", "Signal": direction,
+            "PinSL": rb_lo if curr["ST_DIR"] == 1 else rb_hi,
         })
     return mcx_cards
 
 
 
+
+
 st.markdown(
     "<div class='mk-header'>"
-    "<div><div class='mk-title'>⚡ MAHAKAAL · RED BAR RADAR</div>"
+    "<div><div class='mk-title'>⚡ MAHAKAAL · NSE & MCX 1-LOT OPTION RADAR</div>"
     "<div class='mk-sub-tag'>5m + 15m Multi-Timeframe Intelligence · Session 1 (09:15) & Session 2 (12:45)</div></div>"
     "<div style='text-align:right;font-size:11px;color:#34d399;font-weight:700;'>● LIVE MTF ENGINE</div>"
     "</div>",
@@ -370,11 +390,15 @@ def render_radar_card(item: dict, lane_cls: str, pill_cls: str) -> str:
     rb_span = max(item["RB_Hi"] - item["RB_Lo"], 0.01)
     pos_pct = max(5, min(92, int(50 + ((item["Spot"] - (item["RB_Lo"] + item["RB_Hi"]) / 2.0) / rb_span) * 35)))
     chg_cls = "p-green" if item["Chg"] >= 0 else "p-red"
+    out_html = ""
+    if item.get("Outcome"):
+        o_cls = "p-green" if item["Outcome"] == "TARGET" else ("p-red" if item["Outcome"] == "SL HIT" else "p-blue")
+        out_html = f" <span class='mk-pill {o_cls}'>{item['Outcome']}</span>"
     return (
         f"<div class='mk-card {lane_cls}'>"
         f"<div style='display:flex;justify-content:space-between;align-items:center;'>"
         f"<b style='font-size:14px;color:#f8fafc;'>{item['Symbol']}</b>"
-        f"<span class='mk-pill {chg_cls}'>{item['Chg']:+.2f}%</span></div>"
+        f"<div><span class='mk-pill {chg_cls}'>{item['Chg']:+.2f}%</span>{out_html}</div></div>"
         f"<div style='font-size:17px;font-weight:800;color:#ffffff;margin:2px 0;'>₹{item['Spot']:,.2f}</div>"
         f"<div class='rb-track'><div class='rb-zone'></div><div class='rb-dot' style='left:{pos_pct}%;'></div></div>"
         f"<div class='mk-meta'>RB: {item['RB_Lo']}–{item['RB_Hi']} · 5EMA: {item['EMA5']:.1f} · ST: {item['ST']:.1f}{item['ST_Dir']}</div>"
@@ -384,34 +408,25 @@ def render_radar_card(item: dict, lane_cls: str, pill_cls: str) -> str:
         f"</div>"
     )
 
-above_items = [x for x in buy_list if "CE" in x["Action"]] + [x for x in sell_list if "SELL PE" in x["Action"]]
-within_items = [x for x in sell_list if "MTF" in x["Tag"]]
-below_items = [x for x in buy_list if "PE" in x["Action"]] + [x for x in sell_list if "SELL CE" in x["Action"] and "MTF" not in x["Tag"]]
-
-st.markdown(f"<div class='mk-sec-bar sec-green'>↗ ABOVE RED BAR · BULLISH BREAKOUTS & SAFE PUT SELLS ({len(above_items)})</div>", unsafe_allow_html=True)
-if above_items:
-    cols = st.columns(min(len(above_items), 5))
-    for c, it in zip(cols, above_items[:5]):
-        c.markdown(render_radar_card(it, "mk-card-above", "p-green"), unsafe_allow_html=True)
+st.markdown(f"<div class='mk-sec-bar sec-amber'>🛡️ TOP 5 NSE OPTION SELLING & TRAP SETUPS · 5M + 15M MTF ({len(sell_list)})</div>", unsafe_allow_html=True)
+if not sell_list:
+    st.caption("No MTF-aligned Option Selling setups active yet (unlocks >= 09:35 / 10:00 IST).")
 else:
-    st.caption("No 5m+15m bullish setups active yet (unlocks >= 09:35 IST).")
+    s_cols = st.columns(5)
+    for idx, item in enumerate(sell_list[:5]):
+        with s_cols[idx]:
+            st.markdown(render_radar_card(item, "mk-card-within", "p-amber"), unsafe_allow_html=True)
 
-st.markdown(f"<div class='mk-sec-bar sec-amber'>↔ WITHIN RED BAR · RANGE & THETA SAFE SELLS ({len(within_items)})</div>", unsafe_allow_html=True)
-if within_items:
-    cols = st.columns(min(len(within_items), 5))
-    for c, it in zip(cols, within_items[:5]):
-        c.markdown(render_radar_card(it, "mk-card-within", "p-amber"), unsafe_allow_html=True)
+st.markdown(f"<div class='mk-sec-bar sec-green'>🚀 TOP 5 NSE HIGH-CONVICTION OPTION BUYING SETUPS · 5M + 15M MTF ({len(buy_list)})</div>", unsafe_allow_html=True)
+if not buy_list:
+    st.caption("No 1.15%+ MTF-aligned Option Buying setups active yet (unlocks >= 09:35 IST).")
 else:
-    st.caption("No within-range MTF setups active yet (unlocks >= 10:00 IST).")
-
-st.markdown(f"<div class='mk-sec-bar sec-red'>↘ BELOW RED BAR · BEARISH BREAKDOWNS & SAFE CALL SELLS ({len(below_items)})</div>", unsafe_allow_html=True)
-if below_items:
-    cols = st.columns(min(len(below_items), 5))
-    for c, it in zip(cols, below_items[:5]):
-        c.markdown(render_radar_card(it, "mk-card-below", "p-red"), unsafe_allow_html=True)
-else:
-    st.caption("No 5m+15m bearish setups active yet (unlocks >= 09:35 IST).")
-
+    b_cols = st.columns(5)
+    for idx, item in enumerate(buy_list[:5]):
+        with b_cols[idx]:
+            card_cls = "mk-card-above" if "CE" in item["Action"] else "mk-card-below"
+            pill_cls = "p-green" if "CE" in item["Action"] else "p-red"
+            st.markdown(render_radar_card(item, card_cls, pill_cls), unsafe_allow_html=True)
 
 
 
@@ -515,5 +530,9 @@ if pasted_img is not None or up_file is not None:
 hist_df = load_journal()
 if not hist_df.empty:
     st.dataframe(hist_df, use_container_width=True)
+
+
+
+
 
 
