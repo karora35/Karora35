@@ -14,7 +14,7 @@ def ocr_image_to_text(pil_image: Image.Image) -> str:
         img = img.resize((1600, int(img.height * ratio)), Image.LANCZOS)
 
     buf = io.BytesIO()
-    img.save(buf, format="JPEG", quality=88)
+    img.save(buf, format="JPEG", quality=90)
     buf.seek(0)
 
     api_url = "https://" + "api.ocr.space/parse/image"
@@ -59,36 +59,47 @@ def parse_icici_any(pil_image=None, raw_text: str = "", uploaded_file=None) -> p
             })
 
     elif raw_text.strip():
-        chunks = re.split(r"(?=OPT-[A-Z0-9]+-\d{2}-[A-Z]{3}-\d{4}-\d+-(?:CE|PE))", raw_text.upper())
-        for chunk in chunks:
-            m = re.search(r"OPT-([A-Z0-9]+)-(\d{2}-[A-Z]{3}-\d{4})-(\d+)-(CE|PE)", chunk)
-            if not m:
-                continue
-            m_date = re.search(r"(\d{2}-[A-Z]{3}-\d{4})", chunk.replace(m.group(2), ""))
-            trade_date = m_date.group(1).title() if m_date else pd.Timestamp.now().strftime("%d-%b-%Y")
+        upper_txt = raw_text.upper()
+        # 1. Extract every OPT-... contract in top-to-bottom order
+        contracts = re.findall(r"OPT-([A-Z0-9]+)-(\d{2}-[A-Z]{3}-\d{4})-(\d+)-(CE|PE)", upper_txt)
+        # 2. Extract every standalone Buy/Sell action in top-to-bottom order
+        sides = re.findall(r"\b(BUY|SELL)\b", upper_txt)
+        # 3. Extract trade date (excluding contract expiry dates)
+        txt_no_exp = re.sub(r"OPT-[A-Z0-9]+-\d{2}-[A-Z]{3}-\d{4}-\d+-(?:CE|PE)(?:-[A-Z])?", "", upper_txt)
+        dates = re.findall(r"\b(\d{2}-[A-Z]{3}-\d{4})\b", txt_no_exp)
+        default_date = dates[0].title() if dates else pd.Timestamp.now().strftime("%d-%b-%Y")
 
-            side = "SELL" if re.search(r"\bSELL\b", chunk) else ("BUY" if re.search(r"\bBUY\b", chunk) else "")
-            if not side:
+        # Parse line-by-line where each row has Qty, LTP, Trade Price, Trade Value, Brokerage
+        row_nums = []
+        for line in txt_no_exp.splitlines():
+            if "TOTAL" in line:
                 continue
+            cleaned_line = re.sub(r"\b\d{2}-[A-Z]{3}-\d{4}\b", "", line)
+            nums = [float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*\.\d+|\b\d{2,4}\b", cleaned_line)]
+            # A valid ICICI trade row has at least Qty (int) + 3 decimal prices (LTP, Trade Price, Trade Value)
+            if len(nums) >= 4 and nums[0] >= 10:
+                row_nums.append(nums)
 
-            after_side = re.split(r"\b(?:BUY|SELL)\b", chunk, maxsplit=1)[-1]
-            nums = [float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*\.?\d*", after_side)]
-            if len(nums) >= 3:
-                qty = int(nums[0])
-                price = nums[2]
-                if len(nums) >= 4 and nums[3] > 0 and price > 0:
-                    exp_qty = round(nums[3] / price)
-                    if exp_qty > 0 and abs(exp_qty * price - nums[3]) < 1.0:
-                        qty = int(exp_qty)
-                raw_legs.append({
-                    "Date": trade_date,
-                    "Symbol": m.group(1),
-                    "Contract": f"{m.group(1)} {m.group(3)} {m.group(4)}",
-                    "Side": side,
-                    "Qty": qty,
-                    "Price": price,
-                    "Brokerage": nums[4] if len(nums) >= 5 else 20.0,
-                })
+        n_rows = min(len(contracts), len(sides), len(row_nums))
+        for i in range(n_rows):
+            sym, _, strike, opt_type = contracts[i]
+            nums = row_nums[i]
+            qty = int(nums[0])
+            price = nums[2]
+            if len(nums) >= 4 and nums[3] > 0 and price > 0:
+                exp_qty = round(nums[3] / price)
+                if exp_qty > 0 and abs(exp_qty * price - nums[3]) < 1.0:
+                    qty = int(exp_qty)
+            t_date = dates[i].title() if i < len(dates) else default_date
+            raw_legs.append({
+                "Date": t_date,
+                "Symbol": sym,
+                "Contract": f"{sym} {strike} {opt_type}",
+                "Side": sides[i],
+                "Qty": qty,
+                "Price": price,
+                "Brokerage": nums[4] if len(nums) >= 5 else 20.0,
+            })
 
     return pair_option_legs(pd.DataFrame(raw_legs))
 
