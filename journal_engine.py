@@ -1,3 +1,17 @@
+import os
+import re
+import numpy as np
+import pandas as pd
+import streamlit as st
+from PIL import Image
+import easyocr
+
+JOURNAL_CSV = "mahakaal_trade_journal.csv"
+
+@st.cache_resource
+def load_ocr_reader():
+    return easyocr.Reader(["en"], gpu=False)
+
 def detect_pill_side(img_np: np.ndarray, y_min: float, y_max: float, x_left: float, x_right: float) -> str:
     h, w, _ = img_np.shape
     y1, y2 = max(0, int(y_min)), min(h, int(y_max))
@@ -6,7 +20,6 @@ def detect_pill_side(img_np: np.ndarray, y_min: float, y_max: float, x_left: flo
         return ""
     crop = img_np[y1:y2, x1:x2].astype(int)
     r, g, b = crop[:, :, 0], crop[:, :, 1], crop[:, :, 2]
-    # Count distinctly green pixels (Buy outline/text) vs red pixels (Sell outline/text)
     green_px = np.sum((g - r > 25) & (g - b > 20))
     red_px = np.sum((r - g > 25) & (r - b > 20))
     if green_px > red_px and green_px > 15:
@@ -34,7 +47,6 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
             "text": text.strip(),
         })
 
-    # Relaxed regex handles OCR confusions (e.g. O vs 0, I vs 1, hyphens/spaces)
     contract_re = re.compile(r"OPT[\s\-_]+([A-Z0-9]+)[\s\-_]+(\d{2}[\s\-_]+[A-Z]{3}[\s\-_]+\d{4})[\s\-_]+(\d+)[\s\-_]+(CE|PE)", re.I)
     anchors = [t for t in tokens if contract_re.search(t["text"])]
     anchors.sort(key=lambda a: a["y"])
@@ -58,28 +70,24 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
         m_date = date_re.search(row_text)
         trade_date = m_date.group(0) if m_date else pd.Timestamp.now().strftime("%d-%b-%Y")
 
-        # 1. Try reading Buy/Sell from OCR text
         side = ""
         if re.search(r"\bSell\b", row_text, re.I):
             side = "SELL"
         elif re.search(r"\bBuy\b", row_text, re.I):
             side = "BUY"
 
-        # 2. Fallback: detect green vs red Buy/Sell badge color right after the Date column
         date_tok = next((t for t in row_tokens if date_re.search(t["text"])), None)
         if not side and date_tok:
             side = detect_pill_side(img_np, y_min, y_max, date_tok["x_max"], date_tok["x_max"] + 220)
         if not side:
             continue
 
-        # Take numeric columns to the right of the Date (skipping the date digits themselves)
         cutoff_x = date_tok["x_max"] if date_tok else anchor["x_max"]
         right_tokens = [t["text"] for t in row_tokens if t["x"] > cutoff_x]
         nums = [float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*\.?\d*", " ".join(right_tokens))]
 
         if len(nums) >= 3:
             qty = int(nums[0])
-            # ICICI columns after Buy/Sell pill: [0]=Qty, [1]=LTP, [2]=Trade Price, [3]=Trade Value, [4]=Brokerage
             trade_price = nums[2]
             brokerage = nums[4] if len(nums) >= 5 else 20.0
             raw_legs.append({
@@ -95,3 +103,46 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
 
     return pair_option_legs(pd.DataFrame(raw_legs))
 
+def pair_option_legs(df_legs: pd.DataFrame) -> pd.DataFrame:
+    if df_legs.empty:
+        return pd.DataFrame()
+
+    paired_rows = []
+    for (t_date, contract, qty), grp in df_legs.groupby(["Date", "Contract", "Qty"], sort=False):
+        sells = grp[grp["Side"] == "SELL"].to_dict("records")
+        buys = grp[grp["Side"] == "BUY"].to_dict("records")
+        pairs = min(len(sells), len(buys))
+
+        for i in range(pairs):
+            s, b = sells[i], buys[i]
+            pts = round(s["Price"] - b["Price"], 2)
+            gross_pnl = round(pts * qty, 2)
+            brok = round(s["Brokerage"] + b["Brokerage"], 2)
+            net_pnl = round(gross_pnl - brok, 2)
+            paired_rows.append({
+                "Date": t_date,
+                "Symbol": s["Symbol"],
+                "Contract": contract,
+                "Qty": qty,
+                "Sell Price": s["Price"],
+                "Buy Price": b["Price"],
+                "Points": pts,
+                "Gross P&L": gross_pnl,
+                "Brokerage": brok,
+                "Net P&L": net_pnl,
+                "Status": "WIN" if net_pnl > 0 else "LOSS",
+            })
+
+    return pd.DataFrame(paired_rows)
+
+def save_to_journal(new_df: pd.DataFrame) -> pd.DataFrame:
+    if os.path.exists(JOURNAL_CSV):
+        existing = pd.read_csv(JOURNAL_CSV)
+        combined = pd.concat([existing, new_df], ignore_index=True)
+        combined.drop_duplicates(
+            subset=["Date", "Contract", "Qty", "Sell Price", "Buy Price"], keep="last", inplace=True
+        )
+    else:
+        combined = new_df.copy()
+    combined.to_csv(JOURNAL_CSV, index=False)
+    return combined
