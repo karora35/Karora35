@@ -7,14 +7,14 @@ from PIL import Image
 
 JOURNAL_CSV = "mahakaal_trade_journal.csv"
 
-def ocr_image_to_text(pil_image: Image.Image) -> str:
+def ocr_image_to_words(pil_image: Image.Image) -> list:
     img = pil_image.convert("RGB")
     if img.width > 1600:
         ratio = 1600 / img.width
         img = img.resize((1600, int(img.height * ratio)), Image.LANCZOS)
 
     buf = io.BytesIO()
-    img.save(buf, format="JPEG", quality=90)
+    img.save(buf, format="JPEG", quality=92)
     buf.seek(0)
 
     api_url = "https://" + "api.ocr.space/parse/image"
@@ -22,20 +22,26 @@ def ocr_image_to_text(pil_image: Image.Image) -> str:
         resp = requests.post(
             api_url,
             files={"file": ("tradebook.jpg", buf, "image/jpeg")},
-            data={"apikey": "helloworld", "OCREngine": "2", "isTable": "true"},
+            data={"apikey": "helloworld", "OCREngine": "2", "isOverlayRequired": "true"},
             timeout=25,
         )
         data = resp.json()
-        parsed = data.get("ParsedResults", [])
-        return "\n".join(p.get("ParsedText", "") for p in parsed)
+        words = []
+        for page in data.get("ParsedResults", []):
+            for line in page.get("TextOverlay", {}).get("Lines", []):
+                for w in line.get("Words", []):
+                    words.append({
+                        "text": w.get("WordText", "").strip(),
+                        "x": float(w.get("Left", 0)),
+                        "y": float(w.get("Top", 0)) + float(w.get("Height", 0)) / 2.0,
+                    })
+        return words
     except Exception:
-        return ""
+        return []
 
 def parse_icici_any(pil_image=None, raw_text: str = "", uploaded_file=None) -> pd.DataFrame:
-    if pil_image is not None:
-        raw_text = ocr_image_to_text(pil_image)
-
     raw_legs = []
+
     if uploaded_file is not None:
         df = pd.read_csv(uploaded_file) if uploaded_file.name.endswith(".csv") else pd.read_excel(uploaded_file)
         df.columns = [str(c).strip() for c in df.columns]
@@ -58,48 +64,49 @@ def parse_icici_any(pil_image=None, raw_text: str = "", uploaded_file=None) -> p
                 "Brokerage": float(str(row.get("Brokerage", 20.0)).replace(",", "")),
             })
 
-    elif raw_text.strip():
-        upper_txt = raw_text.upper()
-        # 1. Extract every OPT-... contract in top-to-bottom order
-        contracts = re.findall(r"OPT-([A-Z0-9]+)-(\d{2}-[A-Z]{3}-\d{4})-(\d+)-(CE|PE)", upper_txt)
-        # 2. Extract every standalone Buy/Sell action in top-to-bottom order
-        sides = re.findall(r"\b(BUY|SELL)\b", upper_txt)
-        # 3. Extract trade date (excluding contract expiry dates)
-        txt_no_exp = re.sub(r"OPT-[A-Z0-9]+-\d{2}-[A-Z]{3}-\d{4}-\d+-(?:CE|PE)(?:-[A-Z])?", "", upper_txt)
-        dates = re.findall(r"\b(\d{2}-[A-Z]{3}-\d{4})\b", txt_no_exp)
-        default_date = dates[0].title() if dates else pd.Timestamp.now().strftime("%d-%b-%Y")
+    elif pil_image is not None:
+        words = ocr_image_to_words(pil_image)
+        anchors = [w for w in words if re.search(r"OPT-[A-Z0-9]+-\d{2}-[A-Z]{3}-\d{4}-\d+-(?:CE|PE)", w["text"], re.I)]
+        anchors.sort(key=lambda a: a["y"])
 
-        # Parse line-by-line where each row has Qty, LTP, Trade Price, Trade Value, Brokerage
-        row_nums = []
-        for line in txt_no_exp.splitlines():
-            if "TOTAL" in line:
+        for idx, anchor in enumerate(anchors):
+            y_min = (anchors[idx - 1]["y"] + anchor["y"]) / 2.0 if idx > 0 else anchor["y"] - 35
+            y_max = (anchor["y"] + anchors[idx + 1]["y"]) / 2.0 if idx + 1 < len(anchors) else anchor["y"] + 35
+
+            row_words = [w for w in words if y_min <= w["y"] <= y_max]
+            row_words.sort(key=lambda w: w["x"])
+            row_str = " ".join(w["text"] for w in row_words).upper()
+
+            m = re.search(r"OPT-([A-Z0-9]+)-(\d{2}-[A-Z]{3}-\d{4})-(\d+)-(CE|PE)", row_str)
+            if not m:
                 continue
-            cleaned_line = re.sub(r"\b\d{2}-[A-Z]{3}-\d{4}\b", "", line)
-            nums = [float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*\.\d+|\b\d{2,4}\b", cleaned_line)]
-            # A valid ICICI trade row has at least Qty (int) + 3 decimal prices (LTP, Trade Price, Trade Value)
-            if len(nums) >= 4 and nums[0] >= 10:
-                row_nums.append(nums)
 
-        n_rows = min(len(contracts), len(sides), len(row_nums))
-        for i in range(n_rows):
-            sym, _, strike, opt_type = contracts[i]
-            nums = row_nums[i]
-            qty = int(nums[0])
-            price = nums[2]
-            if len(nums) >= 4 and nums[3] > 0 and price > 0:
-                exp_qty = round(nums[3] / price)
-                if exp_qty > 0 and abs(exp_qty * price - nums[3]) < 1.0:
-                    qty = int(exp_qty)
-            t_date = dates[i].title() if i < len(dates) else default_date
-            raw_legs.append({
-                "Date": t_date,
-                "Symbol": sym,
-                "Contract": f"{sym} {strike} {opt_type}",
-                "Side": sides[i],
-                "Qty": qty,
-                "Price": price,
-                "Brokerage": nums[4] if len(nums) >= 5 else 20.0,
-            })
+            no_contract = row_str.replace(m.group(0), "")
+            m_date = re.search(r"\b(\d{2}-[A-Z]{3}-\d{4})\b", no_contract)
+            trade_date = m_date.group(1).title() if m_date else pd.Timestamp.now().strftime("%d-%b-%Y")
+
+            side = "SELL" if re.search(r"\bSELL\b", no_contract) else ("BUY" if re.search(r"\bBUY\b", no_contract) else "")
+            if not side:
+                continue
+
+            after_side = re.split(r"\b(?:BUY|SELL)\b", no_contract, maxsplit=1)[-1]
+            nums = [float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*\.?\d*", after_side)]
+            if len(nums) >= 3:
+                qty = int(nums[0])
+                price = nums[2]
+                if len(nums) >= 4 and nums[3] > 0 and price > 0:
+                    exp_qty = round(nums[3] / price)
+                    if exp_qty > 0 and abs(exp_qty * price - nums[3]) < 1.0:
+                        qty = int(exp_qty)
+                raw_legs.append({
+                    "Date": trade_date,
+                    "Symbol": m.group(1),
+                    "Contract": f"{m.group(1)} {m.group(3)} {m.group(4)}",
+                    "Side": side,
+                    "Qty": qty,
+                    "Price": price,
+                    "Brokerage": nums[4] if len(nums) >= 5 else 20.0,
+                })
 
     return pair_option_legs(pd.DataFrame(raw_legs))
 
