@@ -127,8 +127,9 @@ def parse_icici_any(pil_image=None, raw_text: str = "", uploaded_file=None) -> p
         anchors.sort(key=lambda a: a["y"])
 
         for idx, anchor in enumerate(anchors):
-            y_min = (anchors[idx - 1]["y"] + anchor["y"]) / 2.0 if idx > 0 else anchor["y"] - 35
-            y_max = (anchor["y"] + anchors[idx + 1]["y"]) / 2.0 if idx + 1 < len(anchors) else anchor["y"] + 35
+                        y_min = ((anchors[idx - 1]["y"] + anchor["y"]) / 2.0 - 6) if idx > 0 else anchor["y"] - 40
+            y_max = ((anchor["y"] + anchors[idx + 1]["y"]) / 2.0 + 6) if idx + 1 < len(anchors) else anchor["y"] + 40
+
 
             row_words = [w for w in words if y_min <= w["y"] <= y_max]
             row_words.sort(key=lambda w: w["x"])
