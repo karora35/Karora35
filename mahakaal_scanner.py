@@ -563,7 +563,7 @@ if not sell_list:
     st.caption("No MTF-aligned Option Selling setups active yet (unlocks >= 09:35 / 10:00 IST).")
 else:
     s_cols = st.columns(5)
-       for idx, item in enumerate(sell_list[:5]):
+    for idx, item in enumerate(sell_list[:5]):
         with s_cols[idx]:
             st.markdown(render_radar_card(item, "mk-card-within", "p-amber"), unsafe_allow_html=True)
 
