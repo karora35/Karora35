@@ -17,15 +17,19 @@ def ocr_image_to_text(pil_image: Image.Image) -> str:
     img.save(buf, format="JPEG", quality=88)
     buf.seek(0)
 
-    resp = requests.post(
-        "https://ocr.space",
-        files={"file": ("tradebook.jpg", buf, "image/jpeg")},
-        data={"apikey": "helloworld", "OCREngine": "2", "isTable": "true"},
-        timeout=25,
-    )
-    data = resp.json()
-    parsed = data.get("ParsedResults", [])
-    return "\n".join(p.get("ParsedText", "") for p in parsed)
+       try:
+        resp = requests.post(
+            "https://ocr.space",
+            files={"file": ("tradebook.jpg", buf, "image/jpeg")},
+            data={"apikey": "helloworld", "OCREngine": "2", "isTable": "true"},
+            timeout=25,
+        )
+        data = resp.json()
+        parsed = data.get("ParsedResults", [])
+        return "\n".join(p.get("ParsedText", "") for p in parsed)
+    except Exception:
+        return ""
+
 
 def parse_icici_any(pil_image=None, raw_text: str = "", uploaded_file=None) -> pd.DataFrame:
     if pil_image is not None:
