@@ -119,7 +119,8 @@ def inspect_single_stock(raw_query: str, replay_date: dt.date | None = None) -> 
     sym = resolve_symbol(raw_query)
     if not sym:
         return None
-    raw = yf.download(f"{sym}.NS", period="7d", interval="5m", progress=False)
+        raw = yf.download(f"{sym}.NS", period="30d", interval="5m", progress=False)
+
     if raw.empty:
         return None
     if isinstance(raw.columns, pd.MultiIndex):
@@ -543,10 +544,11 @@ def render_radar_card(item: dict, lane_cls: str, pill_cls: str) -> str:
         f"<div class='mk-meta'>Opt Tgt: ₹{item['Tgt']} · Opt SL: ₹{item['SL']} (Spot SL: {item['SpotSL']})</div>"
         f"</div>"
     )
+    calc1, calc2, calc3 = st.columns([1.1, 1.2, 2.7])
 
 st.markdown(f"<div class='mk-sec-bar sec-amber'>🛡️ TOP 5 NSE OPTION SELLING & TRAP SETUPS · 5M + 15M MTF ({len(sell_list)})</div>", unsafe_allow_html=True)
 
-calc1, calc2, calc3 = st.columns([1.1, 1.2, 2.7])
+
 with calc1:
     calc_side = st.selectbox("Trade Side", ["Option Buy", "Option Sell"], key="calc_side")
 with calc2:
