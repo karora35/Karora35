@@ -9,10 +9,8 @@ import gspread
 from google.oauth2.service_account import Credentials
 
 JOURNAL_CSV = "mahakaal_trade_journal.csv"
-SCOPES = [
-    "https://" + "https://googleapis.com",
-    "https://" + "https://googleapis.com",
-]
+SCOPES = gspread.auth.DEFAULT_SCOPES
+
 
 
 def get_single_worksheet():
