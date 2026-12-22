@@ -249,7 +249,7 @@ def scan_nse_mtf(replay_date: dt.date | None = None, custom_symbols: list[str] |
     for sym in symbols:
         if sym in ban_set:
             continue
-        raw = yf.download(f"{sym}.NS", period="7d", interval="5m", progress=False)
+        raw = yf.download(f"{sym}.NS", period="30d", interval="5m", progress=False)
         if raw.empty:
             continue
         if isinstance(raw.columns, pd.MultiIndex):
@@ -488,6 +488,31 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# Actual Entry Price -> Exact BE / Target / Max SL Calculator (sits cleanly above cards)
+calc1, calc2, calc3 = st.columns([1.1, 1.2, 2.7])
+with calc1:
+    calc_side = st.selectbox("Trade Side", ["Option Buy", "Option Sell"], key="calc_side")
+with calc2:
+    actual_entry = st.number_input("Actual Entry Price (₹)", min_value=0.5, value=8.0, step=0.25, key="act_ent")
+with calc3:
+    if calc_side == "Option Buy":
+        be_px, tgt_px = round(actual_entry + pts_be, 2), round(actual_entry + pts_tgt, 2)
+        sl_px = round(max(0.05, actual_entry - pts_sl), 2)
+        risk_rs = round((actual_entry - sl_px) * lot_sz, 0)
+    else:
+        be_px, tgt_px = round(max(0.05, actual_entry - pts_be), 2), round(max(0.05, actual_entry - pts_tgt), 2)
+        sl_px = round(actual_entry + pts_sl, 2)
+        risk_rs = round(pts_sl * lot_sz, 0)
+    st.markdown(
+        f"<div class='mk-card' style='margin-top:16px;padding:7px 12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;'>"
+        f"<span class='mk-meta'>ENTRY: <b style='color:#f8fafc;'>₹{actual_entry:.2f}</b></span>"
+        f"<span class='mk-meta'>LOCK BE (+₹1k): <b style='color:#7dd3fc;'>₹{be_px:.2f}</b></span>"
+        f"<span class='mk-meta'>TARGET (+₹2.5k): <b style='color:#34d399;'>₹{tgt_px:.2f}</b></span>"
+        f"<span class='mk-meta'>MAX SL (-₹{int(risk_rs)}): <b style='color:#f87171;'>₹{sl_px:.2f}</b></span>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
 custom_list = [item.split("·")[0].strip() for item in selected_stocks]
 active_dt = replay_dt if replay_on else None
 
@@ -509,8 +534,6 @@ if custom_list:
                 f"</div>",
                 unsafe_allow_html=True,
             )
-        else:
-            col.caption(f"Could not fetch NSE data for '{sym_q}'.")
 
 buy_list, sell_list, movers_df = scan_nse_mtf(replay_date=active_dt, custom_symbols=custom_list)
 
@@ -518,62 +541,21 @@ if low_margin_only:
     sell_list = [x for x in sell_list if est_sell_margin_lakhs(x["Symbol"], x["Spot"]) <= 1.15]
     buy_list = [x for x in buy_list if est_sell_margin_lakhs(x["Symbol"], x["Spot"]) <= 1.15]
 
-
-if low_margin_only:
-    sell_list = [x for x in sell_list if est_sell_margin_lakhs(x["Symbol"], x["Spot"]) <= 1.15]
-    buy_list = [x for x in buy_list if est_sell_margin_lakhs(x["Symbol"], x["Spot"]) <= 1.15]
-
-def render_radar_card(item: dict, lane_cls: str, pill_cls: str) -> str:
-    rb_span = max(item["RB_Hi"] - item["RB_Lo"], 0.01)
-    pos_pct = max(5, min(92, int(50 + ((item["Spot"] - (item["RB_Lo"] + item["RB_Hi"]) / 2.0) / rb_span) * 35)))
-    chg_cls = "p-green" if item["Chg"] >= 0 else "p-red"
-    out_html = ""
-    if item.get("Outcome"):
-        o_cls = "p-green" if item["Outcome"] == "TARGET" else ("p-red" if item["Outcome"] == "SL HIT" else "p-blue")
-        out_html = f" <span class='mk-pill {o_cls}'>{item['Outcome']}</span>"
-    return (
-        f"<div class='mk-card {lane_cls}'>"
-        f"<div style='display:flex;justify-content:space-between;align-items:center;'>"
-        f"<b style='font-size:14px;color:#f8fafc;'>{item['Symbol']}</b>"
-        f"<div><span class='mk-pill {chg_cls}'>{item['Chg']:+.2f}%</span>{out_html}</div></div>"
-        f"<div style='font-size:17px;font-weight:800;color:#ffffff;margin:2px 0;'>₹{item['Spot']:,.2f}</div>"
-        f"<div class='rb-track'><div class='rb-zone'></div><div class='rb-dot' style='left:{pos_pct}%;'></div></div>"
-        f"<div class='mk-meta'>RB: {item['RB_Lo']}–{item['RB_Hi']} · 5EMA: {item['EMA5']:.1f} · ST: {item['ST']:.1f}{item['ST_Dir']}</div>"
-        f"<span class='mk-pill {pill_cls}'>{item['Tag']}</span>"
-        f"<div class='mk-act'>{item['Action']}</div>"
-        f"<div class='mk-meta'>Opt Tgt: ₹{item['Tgt']} · Opt SL: ₹{item['SL']} (Spot SL: {item['SpotSL']})</div>"
-        f"</div>"
+# Restore Top 5 Gainers & Top 5 Losers Pill Bar
+if not movers_df.empty:
+    g_df = movers_df.sort_values("Chg%", ascending=False).head(5)
+    l_df = movers_df.sort_values("Chg%", ascending=True).head(5)
+    g_pills = " ".join(f"<span class='mk-pill p-green'>{r['Symbol']} +{r['Chg%']:.2f}%</span>" for _, r in g_df.iterrows())
+    l_pills = " ".join(f"<span class='mk-pill p-red'>{r['Symbol']} {r['Chg%']:.2f}%</span>" for _, r in l_df.iterrows())
+    st.markdown(
+        f"<div class='mk-card' style='display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;'>"
+        f"<div><span class='mk-meta'><b>TOP GAINERS:</b></span> {g_pills}</div>"
+        f"<div><span class='mk-meta'><b>TOP LOSERS:</b></span> {l_pills}</div></div>",
+        unsafe_allow_html=True,
     )
-    calc1, calc2, calc3 = st.columns([1.1, 1.2, 2.7])
 
 st.markdown(f"<div class='mk-sec-bar sec-amber'>🛡️ TOP 5 NSE OPTION SELLING & TRAP SETUPS · 5M + 15M MTF ({len(sell_list)})</div>", unsafe_allow_html=True)
 
-
-calc1, calc2, calc3 = st.columns([1.1, 1.2, 2.7])
-with calc1:
-    calc_side = st.selectbox("Trade Side", ["Option Buy", "Option Sell"], key="calc_side")
-with calc2:
-    actual_entry = st.number_input("Actual Entry Price (₹)", min_value=0.5, value=8.0, step=0.25, key="act_ent")
-with calc3:
-    if calc_side == "Option Buy":
-        be_px = round(actual_entry + pts_be, 2)
-        tgt_px = round(actual_entry + pts_tgt, 2)
-        sl_px = round(max(0.05, actual_entry - pts_sl), 2)
-        risk_rs = round((actual_entry - sl_px) * lot_sz, 0)
-    else:
-        be_px = round(max(0.05, actual_entry - pts_be), 2)
-        tgt_px = round(max(0.05, actual_entry - pts_tgt), 2)
-        sl_px = round(actual_entry + pts_sl, 2)
-        risk_rs = round(pts_sl * lot_sz, 0)
-    st.markdown(
-        f"<div class='mk-card' style='margin-top:16px;padding:7px 12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;'>"
-        f"<span class='mk-meta'>ENTRY: <b style='color:#f8fafc;'>₹{actual_entry:.2f}</b></span>"
-        f"<span class='mk-meta'>LOCK BE (+₹1k): <b style='color:#7dd3fc;'>₹{be_px:.2f}</b></span>"
-        f"<span class='mk-meta'>TARGET (+₹2.5k): <b style='color:#34d399;'>₹{tgt_px:.2f}</b></span>"
-        f"<span class='mk-meta'>MAX SL (-₹{int(risk_rs)}): <b style='color:#f87171;'>₹{sl_px:.2f}</b></span>"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
 
 
 
