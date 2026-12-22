@@ -6,3 +6,6 @@ requests
 easyocr
 streamlit-paste-button
 openpyxl
+rapidocr-onnxruntime
+streamlit-paste-button
+openpyxl
