@@ -530,21 +530,32 @@ render_row("<div class='sec-hdr-mcx'>🛢️ MCX Commodity Live Radar (30m Red B
 
 import os
 import pandas as pd
-from journal_engine import JOURNAL_CSV, parse_icici_text_or_df, save_to_journal
+from PIL import Image
+from streamlit_paste_button import paste_image_button
+from journal_engine import JOURNAL_CSV, parse_icici_any, save_to_journal
 
 st.divider()
-st.subheader("📓 Instant Trade Journal & Discipline Tracker")
+st.subheader("📸 Auto-OCR Trade Journal & Discipline Tracker")
 
-j_col1, j_col2 = st.columns([2, 1])
+j_col1, j_col2 = st.columns([1, 1])
 with j_col1:
-    pasted_text = st.text_area("Paste Copied ICICI Direct Trade Book Rows Here (Ctrl+A / Drag & Ctrl+C)", height=110)
+    paste_res = paste_image_button("📋 Paste Tradebook Screenshot (Ctrl+V)", key="paste_tb")
 with j_col2:
-    csv_file = st.file_uploader("Or Upload ICICI CSV/Excel", type=["csv", "xlsx"])
+    up_file = st.file_uploader("Or Upload Screenshot / CSV / Excel", type=["png", "jpg", "jpeg", "csv", "xlsx"])
 
-if pasted_text.strip() or csv_file is not None:
-    parsed_df = parse_icici_text_or_df(raw_text=pasted_text, uploaded_file=csv_file)
+pasted_img = paste_res.image_data if paste_res.image_data is not None else None
+if pasted_img is None and up_file is not None and up_file.name.lower().endswith((".png", ".jpg", ".jpeg")):
+    pasted_img = Image.open(up_file)
+    up_file = None
+
+if pasted_img is not None or up_file is not None:
+    if pasted_img is not None:
+        st.image(pasted_img, caption="Pasted Trade Book", use_container_width=True)
+    with st.spinner("Reading trades & calculating P&L..."):
+        parsed_df = parse_icici_any(pil_image=pasted_img, uploaded_file=up_file)
+
     if parsed_df.empty:
-        st.warning("No completed Buy/Sell pairs found yet. Make sure both Buy and Sell rows are included.")
+        st.warning("No completed Buy/Sell pairs found. Ensure Contract, Buy/Sell, Qty, and Trade Price are visible.")
     else:
         edited_df = st.data_editor(parsed_df, num_rows="dynamic", use_container_width=True)
         edited_df["Points"] = (edited_df["Sell Price"] - edited_df["Buy Price"]).round(2)
@@ -565,3 +576,5 @@ if os.path.exists(JOURNAL_CSV):
     hist_df = pd.read_csv(JOURNAL_CSV)
     st.dataframe(hist_df, use_container_width=True)
     st.download_button("⬇️ Download Journal CSV", hist_df.to_csv(index=False), file_name=JOURNAL_CSV, mime="text/csv")
+
+  
