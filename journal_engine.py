@@ -14,6 +14,7 @@ SCOPES = [
     "https://" + "https://googleapis.com",
 ]
 
+
 def get_single_worksheet():
     if "gcp_service_account" not in st.secrets or "sheet_url" not in st.secrets:
         return None
