@@ -3,8 +3,8 @@ import pandas as pd
 import streamlit as st
 import yfinance as yf
 
-st.set_page_config(page_title="MAHAKAAL 30-Day Proof Backtest", layout="wide")
-st.title("📊 MAHAKAAL 30-Day Historical Backtest: Old Rules vs. New 4-Filter Rules")
+st.set_page_config(page_title="MAHAKAAL 30-Day MTF Proof Backtest", layout="wide")
+st.title("📊 MAHAKAAL 30-Day Backtest: 5m Only vs. 5m + 15m Multi-Timeframe")
 
 WATCHLIST = [
     "SAIL.NS", "BANKBARODA.NS", "WIPRO.NS", "VEDL.NS", "PNB.NS",
@@ -14,6 +14,7 @@ WATCHLIST = [
 ]
 
 def calc_supertrend(df: pd.DataFrame, period: int = 14, mult: float = 2.2) -> pd.DataFrame:
+    df = df.copy()
     hl2 = (df["High"] + df["Low"]) / 2.0
     tr = pd.concat([
         df["High"] - df["Low"],
@@ -43,8 +44,8 @@ def calc_supertrend(df: pd.DataFrame, period: int = 14, mult: float = 2.2) -> pd
     return df
 
 @st.cache_data(ttl=3600)
-def run_30d_simulation():
-    old_trades, new_trades = [], []
+def run_30d_mtf_simulation():
+    old_trades, new_5m_trades, new_mtf_trades = [], [], []
 
     for ticker in WATCHLIST:
         raw = yf.download(ticker, period="30d", interval="5m", progress=False)
@@ -54,6 +55,15 @@ def run_30d_simulation():
             raw.columns = raw.columns.get_level_values(0)
         raw.index = raw.index.tz_convert("Asia/Kolkata")
         raw = calc_supertrend(raw)
+
+        # Build 15m candles directly from 5m bars (aligned to 09:15 IST NSE open)
+        df_15m = raw.resample("15min", offset="15min").agg({
+            "Open": "first",
+            "High": "max",
+            "Low": "min",
+            "Close": "last",
+        }).dropna()
+        df_15m = calc_supertrend(df_15m)
 
         for day, day_df in raw.groupby(raw.index.date):
             s1_bars = day_df.between_time("09:15", "09:30")
@@ -66,7 +76,6 @@ def run_30d_simulation():
             rb_width_pct = ((rb_hi - rb_lo) / rb_lo) * 100.0
             day_open = float(day_df["Open"].iloc[0])
 
-            # Evaluate at 10:00 IST entry window against rest of day (up to 15:15 IST)
             entry_slice = day_df.between_time("09:55", "10:05")
             rest_of_day = day_df.between_time("10:05", "15:15")
             if entry_slice.empty or rest_of_day.empty:
@@ -77,68 +86,81 @@ def run_30d_simulation():
             st_dir = int(entry_slice["ST_DIR"].iloc[-1])
             day_chg_pct = ((spot - day_open) / day_open) * 100.0
 
+            # Lookup completed 15m bar at or before 10:00 IST (09:45-10:00 candle)
+            day_15m = df_15m[df_15m.index.date == day].between_time("09:15", "09:45")
+            if day_15m.empty:
+                continue
+            c15 = float(day_15m["Close"].iloc[-1])
+            ema15 = float(day_15m["EMA5"].iloc[-1])
+            st15_dir = int(day_15m["ST_DIR"].iloc[-1])
+
             max_hi = float(rest_of_day["High"].max())
             min_lo = float(rest_of_day["Low"].min())
+            stock_name = ticker.replace(".NS", "")
 
-            # --- OLD RULES: >= 0.45% RB width, looser trend, OTM Delta 0.20 (needs 1.2% spot move for Tgt vs 0.5% for SL) ---
+            # 1. OLD 5m RULES
             if rb_width_pct >= 0.45:
-                if spot < rb_lo:  # Old Buy PE
+                if spot < rb_lo:
                     hit_tgt = (spot - min_lo) / spot >= 0.012
                     hit_sl = (max_hi - spot) / spot >= 0.005
                     outcome = "TARGET" if (hit_tgt and not hit_sl) else ("SL HIT" if hit_sl else "OPEN/FLAT")
-                    old_trades.append({"Date": day, "Stock": ticker.replace(".NS", ""), "Type": "BUY PE", "Outcome": outcome})
-                elif spot > rb_hi:  # Old Buy CE
+                    old_trades.append({"Date": day, "Stock": stock_name, "Type": "BUY PE", "Outcome": outcome})
+                elif spot > rb_hi:
                     hit_tgt = (max_hi - spot) / spot >= 0.012
                     hit_sl = (spot - min_lo) / spot >= 0.005
                     outcome = "TARGET" if (hit_tgt and not hit_sl) else ("SL HIT" if hit_sl else "OPEN/FLAT")
-                    old_trades.append({"Date": day, "Stock": ticker.replace(".NS", ""), "Type": "BUY CE", "Outcome": outcome})
+                    old_trades.append({"Date": day, "Stock": stock_name, "Type": "BUY CE", "Outcome": outcome})
 
-            # --- NEW 4-FILTER RULES ---
-            # 1. Option Buying: >= 0.70% RB width + >= 1.25% momentum + strict Spot/EMA5/ST alignment + ATM Delta 0.50 (0.85% move hits Tgt)
+            # 2. NEW 4-FILTER 5m RULES
             if rb_width_pct >= 0.70 and abs(day_chg_pct) >= 1.25:
                 if spot < rb_lo and spot < ema5 and st_dir == -1:
                     hit_tgt = (spot - min_lo) / spot >= 0.0085
                     hit_sl = max_hi > rb_hi
                     outcome = "TARGET" if (hit_tgt and not hit_sl) else ("SL HIT" if hit_sl else "OPEN/FLAT")
-                    new_trades.append({"Date": day, "Stock": ticker.replace(".NS", ""), "Type": "BUY PE (ATM)", "Outcome": outcome})
+                    row = {"Date": day, "Stock": stock_name, "Type": "BUY PE (ATM)", "Outcome": outcome}
+                    new_5m_trades.append(row)
+                    if c15 < ema15 and st15_dir == -1:
+                        new_mtf_trades.append(row)
                 elif spot > rb_hi and spot > ema5 and st_dir == 1:
                     hit_tgt = (max_hi - spot) / spot >= 0.0085
                     hit_sl = min_lo < rb_lo
                     outcome = "TARGET" if (hit_tgt and not hit_sl) else ("SL HIT" if hit_sl else "OPEN/FLAT")
-                    new_trades.append({"Date": day, "Stock": ticker.replace(".NS", ""), "Type": "BUY CE (ATM)", "Outcome": outcome})
+                    row = {"Date": day, "Stock": stock_name, "Type": "BUY CE (ATM)", "Outcome": outcome}
+                    new_5m_trades.append(row)
+                    if c15 > ema15 and st15_dir == 1:
+                        new_mtf_trades.append(row)
 
-            # 2. Safe Option Selling: < 1.0% low-beta drift routed strictly to Selling outside RB box
             elif 0.45 <= rb_width_pct < 0.85 and abs(day_chg_pct) < 1.0:
                 if spot <= ema5 and st_dir == -1:
                     sl_broken = max_hi > rb_hi * 1.0035
-                    outcome = "SL HIT" if sl_broken else "TARGET"
-                    new_trades.append({"Date": day, "Stock": ticker.replace(".NS", ""), "Type": "SAFE SELL CE", "Outcome": outcome})
+                    row = {"Date": day, "Stock": stock_name, "Type": "SAFE SELL CE", "Outcome": "SL HIT" if sl_broken else "TARGET"}
+                    new_5m_trades.append(row)
+                    if c15 <= ema15 and st15_dir == -1:
+                        new_mtf_trades.append(row)
                 elif spot >= ema5 and st_dir == 1:
                     sl_broken = min_lo < rb_lo * 0.9965
-                    outcome = "SL HIT" if sl_broken else "TARGET"
-                    new_trades.append({"Date": day, "Stock": ticker.replace(".NS", ""), "Type": "SAFE SELL PE", "Outcome": outcome})
+                    row = {"Date": day, "Stock": stock_name, "Type": "SAFE SELL PE", "Outcome": "SL HIT" if sl_broken else "TARGET"}
+                    new_5m_trades.append(row)
+                    if c15 >= ema15 and st15_dir == 1:
+                        new_mtf_trades.append(row)
 
-    return pd.DataFrame(old_trades), pd.DataFrame(new_trades)
+    return pd.DataFrame(old_trades), pd.DataFrame(new_5m_trades), pd.DataFrame(new_mtf_trades)
 
-if st.button("🚀 Run 30-Day NSE Backtest Now", type="primary"):
-    with st.spinner("Downloading 30 days of 5-minute candles across 20 NSE F&O stocks..."):
-        df_old, df_new = run_30d_simulation()
+if st.button("🚀 Run 30-Day 5m vs. 5m+15m Backtest", type="primary"):
+    with st.spinner("Comparing 5m-only vs. 5m+15m Multi-Timeframe across 30 days..."):
+        df_old, df_5m, df_mtf = run_30d_mtf_simulation()
 
-    c1, c2 = st.columns(2)
-    with c1:
-        st.subheader("❌ Old Scanner Rules (30 Days)")
-        if not df_old.empty:
-            win_old = (df_old["Outcome"] == "TARGET").mean() * 100
-            sl_old = (df_old["Outcome"] == "SL HIT").mean() * 100
-            st.metric("Total Signals", len(df_old))
-            st.metric("Target Hit Rate", f"{win_old:.1f}%", delta=f"SL Hit Rate: {sl_old:.1f}%", delta_color="inverse")
-            st.dataframe(df_old.tail(25), use_container_width=True)
-
-    with c2:
-        st.subheader("✅ New 4-Filter Rules (30 Days)")
-        if not df_new.empty:
-            win_new = (df_new["Outcome"] == "TARGET").mean() * 100
-            sl_new = (df_new["Outcome"] == "SL HIT").mean() * 100
-            st.metric("Total Signals (Filtered)", len(df_new))
-            st.metric("Target Hit Rate", f"{win_new:.1f}%", delta=f"SL Hit Rate: {sl_new:.1f}%", delta_color="inverse")
-            st.dataframe(df_new.tail(25), use_container_width=True)
+    c1, c2, c3 = st.columns(3)
+    for col, title, df in [
+        (c1, "❌ Old 5m Rules", df_old),
+        (c2, "✅ 4-Filter 5m Only", df_5m),
+        (c3, "🔥 4-Filter 5m + 15m MTF", df_mtf),
+    ]:
+        with col:
+            st.subheader(title)
+            if not df.empty:
+                win_rate = (df["Outcome"] == "TARGET").mean() * 100
+                sl_rate = (df["Outcome"] == "SL HIT").mean() * 100
+                st.metric("Total Signals (30d)", len(df))
+                st.metric("Target Hit Rate", f"{win_rate:.1f}%", delta=f"SL Hit Rate: {sl_rate:.1f}%", delta_color="inverse")
+                st.dataframe(df.tail(20), use_container_width=True)
