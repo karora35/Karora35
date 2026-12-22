@@ -20,6 +20,8 @@ st.markdown("""
     .block-container { padding: 0.75rem 1.2rem 2rem 1.2rem; max-width: 100%; }
     div[data-baseweb="input"], div[data-baseweb="select"] > div, .stTextInput input, .stNumberInput input, .stDateInput input {
         background-color: #0e151b !important; color: #e2e8f0 !important; border: 1px solid #1e2d38 !important; font-size: 13px !important;
+        div[data-baseweb="select"] ul, div[data-baseweb="popover"] { background-color: #0e151b !important; color: #e2e8f0 !important; }
+
     }
     label, .stWidgetLabel p { color: #8fa3b0 !important; font-size: 11px !important; text-transform: uppercase; letter-spacing: 0.5px; }
     [data-testid="stFileUploader"] section { background-color: #0e151b !important; border: 1px dashed #233642 !important; color: #94a3b8 !important; }
@@ -444,25 +446,38 @@ def scan_mcx_30m():
 
 
 
-st.markdown(
-    "<div class='mk-header'>"
-    "<div><div class='mk-title'>⚡ MAHAKAAL · NSE & MCX 1-LOT OPTION RADAR</div>"
-    "<div class='mk-sub-tag'>5m + 15m Multi-Timeframe Intelligence · Session 1 (09:15) & Session 2 (12:45)</div></div>"
-    "<div style='text-align:right;font-size:11px;color:#34d399;font-weight:700;'>● LIVE MTF ENGINE</div>"
-    "</div>",
-    unsafe_allow_html=True,
-)
+hdr1, hdr2 = st.columns([4.2, 1.3])
+with hdr1:
+    st.markdown(
+        "<div class='mk-header' style='margin-bottom:0;'>"
+        "<div><div class='mk-title'>⚡ MAHAKAAL · NSE & MCX 1-LOT OPTION RADAR</div>"
+        "<div class='mk-sub-tag'>5m + 15m Multi-Timeframe Intelligence · Session 1 (09:15) & Session 2 (12:45)</div></div>"
+        "<div style='text-align:right;font-size:11px;color:#34d399;font-weight:700;'>● LIVE MTF ENGINE</div>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+with hdr2:
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    low_margin_only = st.toggle("💰 Low Margin (≤₹1.1L)", value=False)
 
-top1, top2, top3, top4, top5 = st.columns([1.0, 1.1, 1.5, 1.1, 1.0])
+# Build searchable "TICKER · Full Name" dropdown options for instant autocomplete
+SEARCH_OPTIONS = [f"{sym} · {name.title()}" for name, sym in sorted(NAME_TO_TICKER.items(), key=lambda x: x[1])] + [
+    f"{sym} · NSE F&O" for sym in sorted(NSE_UNIVERSE) if sym not in NAME_TO_TICKER.values()
+]
+SEARCH_OPTIONS = sorted(list(dict.fromkeys(SEARCH_OPTIONS)))
+
+top1, top2, top3, top4 = st.columns([1.0, 1.1, 2.2, 1.0])
 with top1:
     replay_on = st.toggle("⏪ Day Replay", value=False)
 with top2:
     replay_dt = st.date_input("Replay Date", value=dt.date.today() - dt.timedelta(days=1), disabled=not replay_on)
 with top3:
-    custom_raw = st.text_input("Specific / Custom Stocks", placeholder="e.g. Infosys, Tata Motors, HAL")
+    selected_stocks = st.multiselect(
+        "Search & Pick Specific Stocks (Type 'Inf', 'Tata', 'Blue'...)",
+        options=SEARCH_OPTIONS,
+        placeholder="Type stock name or symbol...",
+    )
 with top4:
-    low_margin_only = st.toggle("💰 Low Margin (≤₹1.1L)", value=False)
-with top5:
     lot_sz = st.number_input("1-Lot Size", min_value=1, value=325, step=25)
 
 pts_be, pts_tgt, pts_sl = round(1000.0 / lot_sz, 2), round(2500.0 / lot_sz, 2), round(1500.0 / lot_sz, 2)
@@ -472,8 +487,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Specific Stock Live Lookup Card (works for ANY NSE stock, even if not in Top 5)
-custom_list = [resolve_symbol(s) for s in custom_raw.split(",") if s.strip()]
+custom_list = [item.split("·")[0].strip() for item in selected_stocks]
 active_dt = replay_dt if replay_on else None
 
 if custom_list:
@@ -498,6 +512,11 @@ if custom_list:
             col.caption(f"Could not fetch NSE data for '{sym_q}'.")
 
 buy_list, sell_list, movers_df = scan_nse_mtf(replay_date=active_dt, custom_symbols=custom_list)
+
+if low_margin_only:
+    sell_list = [x for x in sell_list if est_sell_margin_lakhs(x["Symbol"], x["Spot"]) <= 1.15]
+    buy_list = [x for x in buy_list if est_sell_margin_lakhs(x["Symbol"], x["Spot"]) <= 1.15]
+
 
 if low_margin_only:
     sell_list = [x for x in sell_list if est_sell_margin_lakhs(x["Symbol"], x["Spot"]) <= 1.15]
