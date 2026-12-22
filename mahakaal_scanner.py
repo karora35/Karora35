@@ -294,7 +294,7 @@ def scan_nse_mtf(replay_date: dt.date | None = None, custom_symbols: list[str] |
                 elif spot >= ema5 and spot >= rb_mid and st_dir == 1 and c15 >= ema15 and st15_dir == 1:
                     strike = math.floor((rb_lo * 0.9965) / step) * step
                     prem = max(7.0, est_option_prem(spot, strike, "PE", iv_est))
-                                        spot_sl = round(rb_lo * 0.9965, 2)
+                    spot_sl = round(rb_lo * 0.9965, 2)
                     out = eval_replay_outcome(rest_df, spot, spot_sl, False, True) if is_replay else ""
                     sell_setups.append({
                         "Symbol": sym, "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi,
