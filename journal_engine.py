@@ -3,9 +3,59 @@ import os
 import re
 import requests
 import pandas as pd
+import streamlit as st
 from PIL import Image
+import gspread
+from google.oauth2.service_account import Credentials
 
 JOURNAL_CSV = "mahakaal_trade_journal.csv"
+SCOPES = [
+    "https://" + "https://googleapis.com",
+    "https://" + "https://googleapis.com",
+]
+
+def get_single_worksheet():
+    if "gcp_service_account" not in st.secrets or "sheet_url" not in st.secrets:
+        return None
+    creds = Credentials.from_service_account_info(dict(st.secrets["gcp_service_account"]), scopes=SCOPES)
+    client = gspread.authorize(creds)
+    return client.open_by_url(st.secrets["sheet_url"]).sheet1
+
+def load_journal() -> pd.DataFrame:
+    try:
+        ws = get_single_worksheet()
+        if ws is not None:
+            records = ws.get_all_records()
+            return pd.DataFrame(records)
+    except Exception as e:
+        st.warning(f"Google Sheet sync warning: {e}")
+    return pd.read_csv(JOURNAL_CSV) if os.path.exists(JOURNAL_CSV) else pd.DataFrame()
+
+def save_to_journal(new_df: pd.DataFrame) -> pd.DataFrame:
+    existing = load_journal()
+    if not existing.empty:
+        combined = pd.concat([existing, new_df], ignore_index=True)
+        combined.drop_duplicates(
+            subset=["Date", "Contract", "Qty", "Sell Price", "Buy Price"], keep="last", inplace=True
+        )
+    else:
+        combined = new_df.copy()
+
+    combined["_dt"] = pd.to_datetime(combined["Date"], format="%d-%b-%Y", errors="coerce")
+    combined.sort_values(by=["_dt", "Contract"], ascending=[True, True], inplace=True)
+    combined.drop(columns=["_dt"], inplace=True)
+
+    try:
+        ws = get_single_worksheet()
+        if ws is not None:
+            ws.clear()
+            ws.update([combined.columns.values.tolist()] + combined.fillna("").values.tolist())
+            return combined
+    except Exception as e:
+        st.error(f"Could not write to Google Sheet: {e}")
+
+    combined.to_csv(JOURNAL_CSV, index=False)
+    return combined
 
 def ocr_image_to_words(pil_image: Image.Image) -> list:
     img = pil_image.convert("RGB")
@@ -137,13 +187,3 @@ def pair_option_legs(df_legs: pd.DataFrame) -> pd.DataFrame:
                 "Status": "WIN" if net_pnl > 0 else "LOSS",
             })
     return pd.DataFrame(paired_rows)
-
-def save_to_journal(new_df: pd.DataFrame) -> pd.DataFrame:
-    if os.path.exists(JOURNAL_CSV):
-        existing = pd.read_csv(JOURNAL_CSV)
-        combined = pd.concat([existing, new_df], ignore_index=True)
-        combined.drop_duplicates(subset=["Date", "Contract", "Qty", "Sell Price", "Buy Price"], keep="last", inplace=True)
-    else:
-        combined = new_df.copy()
-    combined.to_csv(JOURNAL_CSV, index=False)
-    return combined
