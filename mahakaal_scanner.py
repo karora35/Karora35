@@ -69,6 +69,105 @@ NSE_UNIVERSE = [
     "TATASTEEL", "JSWSTEEL", "HINDALCO", "VEDL", "SAIL", "NTPC", "POWERGRID",
     "COALINDIA", "ONGC", "BPCL", "SRF", "PIIND", "BLUESTARCO", "VOLTAS", "INDIGO"
 ]
+
+NAME_TO_TICKER = {
+    "INFOSYS": "INFY", "TATA MOTORS": "TATAMOTORS", "TATAMOTOR": "TATAMOTORS",
+    "HDFC": "HDFCBANK", "HDFC BANK": "HDFCBANK", "ICICI": "ICICIBANK", "ICICI BANK": "ICICIBANK",
+    "SBI": "SBIN", "STATE BANK": "SBIN", "AXIS": "AXISBANK", "AXIS BANK": "AXISBANK",
+    "KOTAK": "KOTAKBANK", "KOTAK BANK": "KOTAKBANK", "BOB": "BANKBARODA", "BANK OF BARODA": "BANKBARODA",
+    "CANARA": "CANBK", "CANARA BANK": "CANBK", "MAHINDRA": "M&M", "BAJAJ": "BAJFINANCE",
+    "SHRIRAM": "SHRIRAMFIN", "SBI LIFE": "SBILIFE", "HDFC LIFE": "HDFCLIFE",
+    "LARSEN": "LT", "L&T": "LT", "L&T TECH": "LTTS", "HCL": "HCLTECH",
+    "SUN PHARMA": "SUNPHARMA", "LAURUS": "LAURUSLABS", "DR REDDY": "DRREDDY",
+    "ASIAN PAINTS": "ASIANPAINT", "ASIAN PAINT": "ASIANPAINT", "ADANI ENT": "ADANIENT",
+    "ADANI PORTS": "ADANIPORTS", "TATA STEEL": "TATASTEEL", "JSW": "JSWSTEEL",
+    "VEDANTA": "VEDL", "COAL INDIA": "COALINDIA", "BLUE STAR": "BLUESTARCO",
+    "BLUESTAR": "BLUESTARCO", "INDIGO": "INDIGO", "INTERGLOBE": "INDIGO",
+}
+
+EST_LOT_SIZE = {
+    "RELIANCE": 250, "TCS": 175, "INFY": 400, "HDFCBANK": 550, "ICICIBANK": 700,
+    "SBIN": 750, "AXISBANK": 625, "KOTAKBANK": 400, "BANKBARODA": 2925, "PNB": 8000,
+    "CANBK": 6750, "TATAMOTORS": 550, "M&M": 175, "MARUTI": 50, "BAJFINANCE": 125,
+    "SHRIRAMFIN": 825, "SBILIFE": 375, "HDFCLIFE": 1100, "LT": 150, "LTTS": 100,
+    "WIPRO": 3000, "TECHM": 600, "HCLTECH": 350, "SUNPHARMA": 350, "LAURUSLABS": 1700,
+    "CIPLA": 325, "DRREDDY": 625, "ASIANPAINT": 250, "TITAN": 175, "TRENT": 100,
+    "DLF": 825, "LODHA": 450, "ADANIENT": 300, "ADANIPORTS": 400, "TATASTEEL": 5500,
+    "JSWSTEEL": 675, "HINDALCO": 1400, "VEDL": 2300, "SAIL": 4000, "NTPC": 1500,
+    "POWERGRID": 1800, "COALINDIA": 1050, "ONGC": 1925, "BPCL": 1800, "SRF": 250,
+    "PIIND": 125, "BLUESTARCO": 325, "VOLTAS": 375, "INDIGO": 150,
+}
+
+def resolve_symbol(raw_name: str) -> str:
+    cleaned = raw_name.strip().upper()
+    if cleaned in NAME_TO_TICKER:
+        return NAME_TO_TICKER[cleaned]
+    for k, v in NAME_TO_TICKER.items():
+        if k in cleaned:
+            return v
+    return cleaned.replace(" ", "")
+
+def est_sell_margin_lakhs(sym: str, spot: float) -> float:
+    lot = EST_LOT_SIZE.get(sym, max(100, int(round(550000 / max(spot, 50) / 25) * 25)))
+    # Approximate NSE SPAN + Exposure (~16% of contract value) in Lakhs
+    return round((spot * lot * 0.16) / 100000.0, 2)
+
+@st.cache_data(ttl=120)
+def inspect_single_stock(raw_query: str, replay_date: dt.date | None = None) -> dict | None:
+    sym = resolve_symbol(raw_query)
+    if not sym:
+        return None
+    raw = yf.download(f"{sym}.NS", period="7d", interval="5m", progress=False)
+    if raw.empty:
+        return None
+    if isinstance(raw.columns, pd.MultiIndex):
+        raw.columns = raw.columns.get_level_values(0)
+    raw.index = raw.index.tz_convert(IST)
+    raw = compute_indicators(raw, 14, 2.2)
+
+    df_15m = raw.resample("15min", offset="15min").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last"}).dropna()
+    df_15m = compute_indicators(df_15m, 14, 2.2) if len(df_15m) >= 15 else df_15m
+
+    target_day = replay_date if replay_date is not None else raw.index[-1].date()
+    day_df = raw[raw.index.date == target_day]
+    day_15m = df_15m[df_15m.index.date == target_day]
+    if day_df.empty:
+        return None
+
+    day_open = float(day_df["Open"].iloc[0])
+    curr = day_df.iloc[-1]
+    spot = float(curr["Close"])
+    ema5 = float(curr["EMA5"])
+    st_val = float(curr["ST_VAL"])
+    st_dir = "↑" if int(curr["ST_DIR"]) == 1 else "↓"
+    chg = ((spot - day_open) / day_open) * 100.0
+
+    c15 = float(day_15m["Close"].iloc[-1]) if not day_15m.empty else spot
+    ema15 = float(day_15m["EMA5"].iloc[-1]) if not day_15m.empty else ema5
+    st15_dir = ("↑" if int(day_15m["ST_DIR"].iloc[-1]) == 1 else "↓") if not day_15m.empty else st_dir
+
+    rb_win = day_df.between_time("09:15", "09:35")
+    reds = rb_win[rb_win["Close"] < rb_win["Open"]]
+    rb_lo = round(float(reds.iloc[0]["Low"]), 2) if not reds.empty else round(float(day_df["Low"].iloc[0]), 2)
+    rb_hi = round(float(reds.iloc[0]["High"]), 2) if not reds.empty else round(float(day_df["High"].iloc[0]), 2)
+
+    step = get_strike_step(spot)
+    atm = round(spot / step) * step
+    lot = EST_LOT_SIZE.get(sym, 325)
+    margin_l = est_sell_margin_lakhs(sym, spot)
+    bias = "BULLISH (5m+15m)" if (spot > ema5 and st_dir == "↑" and c15 > ema15 and st15_dir == "↑") else (
+        "BEARISH (5m+15m)" if (spot < ema5 and st_dir == "↓" and c15 < ema15 and st15_dir == "↓") else "MIXED / WAIT"
+    )
+    return {
+        "Symbol": sym, "Spot": round(spot, 2), "Chg": round(chg, 2), "Lot": lot, "MarginL": margin_l,
+        "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": round(ema5, 2), "ST": round(st_val, 2), "ST_Dir": st_dir,
+        "ST15_Dir": st15_dir, "Bias": bias,
+        "BuyStrike": f"{int(atm) if atm.is_integer() else atm} {'CE' if chg >= 0 else 'PE'}",
+        "SellStrike": f"{int(math.floor(rb_lo * 0.9965 / step) * step)} PE" if chg >= 0 else f"{int(math.ceil(rb_hi * 1.0035 / step) * step)} CE",
+    }
+
+
+
 MCX_COMMODITIES = {
     "CRUDEOIL": {"ticker": "CL=F"}, "NATURALGAS": {"ticker": "NG=F"},
     "GOLD": {"ticker": "GC=F"}, "SILVER": {"ticker": "SI=F"},
@@ -354,14 +453,16 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-top1, top2, top3, top4 = st.columns([1.1, 1.2, 1.6, 1.1])
+top1, top2, top3, top4, top5 = st.columns([1.0, 1.1, 1.5, 1.1, 1.0])
 with top1:
     replay_on = st.toggle("⏪ Day Replay", value=False)
 with top2:
     replay_dt = st.date_input("Replay Date", value=dt.date.today() - dt.timedelta(days=1), disabled=not replay_on)
 with top3:
-    custom_raw = st.text_input("Custom Movers", placeholder="DIXON, TRENT, HAL")
+    custom_raw = st.text_input("Specific / Custom Stocks", placeholder="e.g. Infosys, Tata Motors, HAL")
 with top4:
+    low_margin_only = st.toggle("💰 Low Margin (≤₹1.1L)", value=False)
+with top5:
     lot_sz = st.number_input("1-Lot Size", min_value=1, value=325, step=25)
 
 pts_be, pts_tgt, pts_sl = round(1000.0 / lot_sz, 2), round(2500.0 / lot_sz, 2), round(1500.0 / lot_sz, 2)
@@ -371,20 +472,36 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-custom_list = [s.strip().upper() for s in custom_raw.split(",") if s.strip()]
-buy_list, sell_list, movers_df = scan_nse_mtf(replay_date=(replay_dt if replay_on else None), custom_symbols=custom_list)
+# Specific Stock Live Lookup Card (works for ANY NSE stock, even if not in Top 5)
+custom_list = [resolve_symbol(s) for s in custom_raw.split(",") if s.strip()]
+active_dt = replay_dt if replay_on else None
 
-if not movers_df.empty:
-    g_df = movers_df.sort_values("Chg%", ascending=False).head(5)
-    l_df = movers_df.sort_values("Chg%", ascending=True).head(5)
-    g_pills = " ".join(f"<span class='mk-pill p-green'>{r['Symbol']} +{r['Chg%']:.2f}%</span>" for _, r in g_df.iterrows())
-    l_pills = " ".join(f"<span class='mk-pill p-red'>{r['Symbol']} {r['Chg%']:.2f}%</span>" for _, r in l_df.iterrows())
-    st.markdown(
-        f"<div class='mk-card' style='display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;'>"
-        f"<div><span class='mk-meta'><b>TOP GAINERS:</b></span> {g_pills}</div>"
-        f"<div><span class='mk-meta'><b>TOP LOSERS:</b></span> {l_pills}</div></div>",
-        unsafe_allow_html=True,
-    )
+if custom_list:
+    insp_cols = st.columns(min(len(custom_list), 4))
+    for col, sym_q in zip(insp_cols, custom_list[:4]):
+        info = inspect_single_stock(sym_q, replay_date=active_dt)
+        if info:
+            b_cls = "p-green" if "BULLISH" in info["Bias"] else ("p-red" if "BEARISH" in info["Bias"] else "p-amber")
+            col.markdown(
+                f"<div class='mk-card mk-card-within'>"
+                f"<div style='display:flex;justify-content:space-between;align-items:center;'>"
+                f"<b style='font-size:14px;color:#f8fafc;'>🔍 {info['Symbol']}</b>"
+                f"<span class='mk-pill {b_cls}'>{info['Bias']}</span></div>"
+                f"<div style='font-size:17px;font-weight:800;color:#ffffff;margin:2px 0;'>₹{info['Spot']:,.2f} <span style='font-size:12px;color:#94a3b8;'>({info['Chg']:+.2f}%)</span></div>"
+                f"<div class='mk-meta'>RB: {info['RB_Lo']}–{info['RB_Hi']} · 5EMA: {info['EMA5']} · 5m ST: {info['ST']}{info['ST_Dir']} · 15m ST: {info['ST15_Dir']}</div>"
+                f"<div class='mk-meta'>Est Lot: <b>{info['Lot']}</b> · 1-Lot Sell Margin: <b style='color:#fbbf24;'>₹{info['MarginL']}L</b></div>"
+                f"<div class='mk-act'>Buy: {info['BuyStrike']} · Safe Sell: {info['SellStrike']}</div>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+        else:
+            col.caption(f"Could not fetch NSE data for '{sym_q}'.")
+
+buy_list, sell_list, movers_df = scan_nse_mtf(replay_date=active_dt, custom_symbols=custom_list)
+
+if low_margin_only:
+    sell_list = [x for x in sell_list if est_sell_margin_lakhs(x["Symbol"], x["Spot"]) <= 1.15]
+    buy_list = [x for x in buy_list if est_sell_margin_lakhs(x["Symbol"], x["Spot"]) <= 1.15]
 
 def render_radar_card(item: dict, lane_cls: str, pill_cls: str) -> str:
     rb_span = max(item["RB_Hi"] - item["RB_Lo"], 0.01)
