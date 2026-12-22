@@ -20,18 +20,19 @@ def detect_pill_side(img_np: np.ndarray, y_min: float, y_max: float, x_left: flo
         return ""
     crop = img_np[y1:y2, x1:x2].astype(int)
     r, g, b = crop[:, :, 0], crop[:, :, 1], crop[:, :, 2]
-    green_px = np.sum((g - r > 25) & (g - b > 20))
-    red_px = np.sum((r - g > 25) & (r - b > 20))
-    if green_px > red_px and green_px > 15:
+    green_px = np.sum((g - r > 20) & (g - b > 15))
+    red_px = np.sum((r - g > 20) & (r - b > 15))
+    if green_px > red_px and green_px > 10:
         return "BUY"
-    if red_px > green_px and red_px > 15:
+    if red_px > green_px and red_px > 10:
         return "SELL"
     return ""
 
 def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
     reader = load_ocr_reader()
     w, h = pil_image.size
-    upscaled = pil_image.convert("RGB").resize((int(w * 1.5), int(h * 1.5)), Image.LANCZOS)
+    scale = 2.0 if w < 1400 else 1.5
+    upscaled = pil_image.convert("RGB").resize((int(w * scale), int(h * scale)), Image.LANCZOS)
     img_np = np.array(upscaled)
     results = reader.readtext(img_np)
 
@@ -47,28 +48,41 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
             "text": text.strip(),
         })
 
-    contract_re = re.compile(r"OPT[\s\-_]+([A-Z0-9]+)[\s\-_]+(\d{2}[\s\-_]+[A-Z]{3}[\s\-_]+\d{4})[\s\-_]+(\d+)[\s\-_]+(CE|PE)", re.I)
-    anchors = [t for t in tokens if contract_re.search(t["text"])]
+    # Match any left-column anchor starting with OPT- (even if OCR splits the rest of the string)
+    anchor_re = re.compile(r"^OPT[\s\-_\.]", re.I)
+    anchors = [t for t in tokens if anchor_re.search(t["text"]) and t["x_min"] < img_np.shape[1] * 0.25]
     anchors.sort(key=lambda a: a["y"])
 
     raw_legs = []
-    date_re = re.compile(r"\d{2}-[A-Za-z]{3}-\d{4}")
+    debug_rows = []
+    date_re = re.compile(r"\d{2}[\s\-_\.][A-Za-z]{3}[\s\-_\.]\d{4}")
 
     for idx, anchor in enumerate(anchors):
-        y_min = (anchors[idx - 1]["y"] + anchor["y"]) / 2.0 if idx > 0 else max(0, anchor["y"] - 50)
-        y_max = (anchor["y"] + anchors[idx + 1]["y"]) / 2.0 if idx + 1 < len(anchors) else min(img_np.shape[0], anchor["y"] + 50)
+        y_min = (anchors[idx - 1]["y"] + anchor["y"]) / 2.0 if idx > 0 else max(0, anchor["y"] - 55)
+        y_max = (anchor["y"] + anchors[idx + 1]["y"]) / 2.0 if idx + 1 < len(anchors) else min(img_np.shape[0], anchor["y"] + 55)
 
         row_tokens = [t for t in tokens if y_min <= t["y"] <= y_max]
         row_tokens.sort(key=lambda t: t["x"])
         row_text = " ".join(t["text"] for t in row_tokens)
+        debug_rows.append(row_text)
 
-        m_contract = contract_re.search(anchor["text"])
-        symbol = m_contract.group(1).upper()
-        expiry = re.sub(r"[\s_]+", "-", m_contract.group(2).upper())
-        strike_type = f"{m_contract.group(3)} {m_contract.group(4).upper()}"
+        # Clean common OCR swaps in contract name (O->0 in strike/year)
+        clean_row = row_text.upper()
+        m_contract = re.search(
+            r"OPT[\s\-_\.]+([A-Z0-9]+)[\s\-_\.]+(\d{2}[\s\-_\.]+[A-Z]{3}[\s\-_\.]+[0-9O]{4})[\s\-_\.]+([0-9O]+)[\s\-_\.]+(CE|PE)",
+            clean_row,
+        )
+        if not m_contract:
+            continue
+
+        symbol = m_contract.group(1)
+        expiry = re.sub(r"[\s_\.]+", "-", m_contract.group(2)).replace("O", "0")
+        strike = m_contract.group(3).replace("O", "0")
+        opt_type = m_contract.group(4)
+        strike_type = f"{strike} {opt_type}"
 
         m_date = date_re.search(row_text)
-        trade_date = m_date.group(0) if m_date else pd.Timestamp.now().strftime("%d-%b-%Y")
+        trade_date = re.sub(r"[\s_\.]+", "-", m_date.group(0)) if m_date else pd.Timestamp.now().strftime("%d-%b-%Y")
 
         side = ""
         if re.search(r"\bSell\b", row_text, re.I):
@@ -78,7 +92,7 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
 
         date_tok = next((t for t in row_tokens if date_re.search(t["text"])), None)
         if not side and date_tok:
-            side = detect_pill_side(img_np, y_min, y_max, date_tok["x_max"], date_tok["x_max"] + 220)
+            side = detect_pill_side(img_np, y_min, y_max, date_tok["x_max"], date_tok["x_max"] + 260)
         if not side:
             continue
 
@@ -101,7 +115,13 @@ def parse_icici_tradebook(pil_image: Image.Image) -> pd.DataFrame:
                 "Brokerage": brokerage,
             })
 
-    return pair_option_legs(pd.DataFrame(raw_legs))
+    paired_df = pair_option_legs(pd.DataFrame(raw_legs))
+    if paired_df.empty:
+        with st.expander("🔍 OCR Debug Log (Click to see what OCR read)"):
+            st.write("Anchors found:", len(anchors))
+            st.write("Extracted single legs:", raw_legs)
+            st.write("Raw OCR rows:", debug_rows)
+    return paired_df
 
 def pair_option_legs(df_legs: pd.DataFrame) -> pd.DataFrame:
     if df_legs.empty:
