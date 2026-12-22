@@ -1,12 +1,37 @@
+import io
 import os
 import re
+import requests
 import pandas as pd
+from PIL import Image
 
 JOURNAL_CSV = "mahakaal_trade_journal.csv"
 
-def parse_icici_text_or_df(raw_text: str = "", uploaded_file=None) -> pd.DataFrame:
-    raw_legs = []
+def ocr_image_to_text(pil_image: Image.Image) -> str:
+    img = pil_image.convert("RGB")
+    if img.width > 1600:
+        ratio = 1600 / img.width
+        img = img.resize((1600, int(img.height * ratio)), Image.LANCZOS)
 
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=88)
+    buf.seek(0)
+
+    resp = requests.post(
+        "https://ocr.space",
+        files={"file": ("tradebook.jpg", buf, "image/jpeg")},
+        data={"apikey": "helloworld", "OCREngine": "2", "isTable": "true"},
+        timeout=25,
+    )
+    data = resp.json()
+    parsed = data.get("ParsedResults", [])
+    return "\n".join(p.get("ParsedText", "") for p in parsed)
+
+def parse_icici_any(pil_image=None, raw_text: str = "", uploaded_file=None) -> pd.DataFrame:
+    if pil_image is not None:
+        raw_text = ocr_image_to_text(pil_image)
+
+    raw_legs = []
     if uploaded_file is not None:
         df = pd.read_csv(uploaded_file) if uploaded_file.name.endswith(".csv") else pd.read_excel(uploaded_file)
         df.columns = [str(c).strip() for c in df.columns]
@@ -30,7 +55,6 @@ def parse_icici_text_or_df(raw_text: str = "", uploaded_file=None) -> pd.DataFra
             })
 
     elif raw_text.strip():
-        # Split pasted browser text by each OPT-... contract occurrence
         chunks = re.split(r"(?=OPT-[A-Z0-9]+-\d{2}-[A-Z]{3}-\d{4}-\d+-(?:CE|PE))", raw_text.upper())
         for chunk in chunks:
             m = re.search(r"OPT-([A-Z0-9]+)-(\d{2}-[A-Z]{3}-\d{4})-(\d+)-(CE|PE)", chunk)
@@ -46,13 +70,19 @@ def parse_icici_text_or_df(raw_text: str = "", uploaded_file=None) -> pd.DataFra
             after_side = re.split(r"\b(?:BUY|SELL)\b", chunk, maxsplit=1)[-1]
             nums = [float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*\.?\d*", after_side)]
             if len(nums) >= 3:
+                qty = int(nums[0])
+                price = nums[2]
+                if len(nums) >= 4 and nums[3] > 0 and price > 0:
+                    exp_qty = round(nums[3] / price)
+                    if exp_qty > 0 and abs(exp_qty * price - nums[3]) < 1.0:
+                        qty = int(exp_qty)
                 raw_legs.append({
                     "Date": trade_date,
                     "Symbol": m.group(1),
                     "Contract": f"{m.group(1)} {m.group(3)} {m.group(4)}",
                     "Side": side,
-                    "Qty": int(nums[0]),
-                    "Price": nums[2],
+                    "Qty": qty,
+                    "Price": price,
                     "Brokerage": nums[4] if len(nums) >= 5 else 20.0,
                 })
 
