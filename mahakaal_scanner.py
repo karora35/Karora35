@@ -528,14 +528,13 @@ render_row("<div class='sec-hdr-mcx'>🛢️ MCX Commodity Live Radar (30m Red B
 
 
 
-import os
 import pandas as pd
 from PIL import Image
 from streamlit_paste_button import paste_image_button
-from journal_engine import JOURNAL_CSV, parse_icici_any, save_to_journal
+from journal_engine import parse_icici_any, save_to_journal, load_journal
 
 st.divider()
-st.subheader("📸 Auto-OCR Trade Journal & Discipline Tracker")
+st.subheader("📸 Auto-OCR Trade Journal (Single Master Sheet)")
 
 j_col1, j_col2 = st.columns([1, 1])
 with j_col1:
@@ -568,13 +567,13 @@ if pasted_img is not None or up_file is not None:
         m3.metric("Legs Closed", f"{len(edited_df)}", delta="Over Max 2 Rule!" if len(edited_df) > 2 else "Within Limit", delta_color="inverse" if len(edited_df) > 2 else "normal")
         m4.metric("Win Rate", f"{(edited_df['Net P&L'] > 0).mean() * 100:.0f}%")
 
-        if st.button("💾 Save Trades to Journal", type="primary"):
+        if st.button("💾 Append Date-Wise to Master Sheet", type="primary"):
             save_to_journal(edited_df)
-            st.toast("Saved to journal!")
+            st.toast("Master sheet updated date-wise!")
 
-if os.path.exists(JOURNAL_CSV):
-    hist_df = pd.read_csv(JOURNAL_CSV)
+hist_df = load_journal()
+if not hist_df.empty:
     st.dataframe(hist_df, use_container_width=True)
-    st.download_button("⬇️ Download Journal CSV", hist_df.to_csv(index=False), file_name=JOURNAL_CSV, mime="text/csv")
+
 
   
