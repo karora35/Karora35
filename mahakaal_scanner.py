@@ -409,6 +409,34 @@ def render_radar_card(item: dict, lane_cls: str, pill_cls: str) -> str:
     )
 
 st.markdown(f"<div class='mk-sec-bar sec-amber'>🛡️ TOP 5 NSE OPTION SELLING & TRAP SETUPS · 5M + 15M MTF ({len(sell_list)})</div>", unsafe_allow_html=True)
+
+calc1, calc2, calc3 = st.columns([1.1, 1.2, 2.7])
+with calc1:
+    calc_side = st.selectbox("Trade Side", ["Option Buy", "Option Sell"], key="calc_side")
+with calc2:
+    actual_entry = st.number_input("Actual Entry Price (₹)", min_value=0.5, value=8.0, step=0.25, key="act_ent")
+with calc3:
+    if calc_side == "Option Buy":
+        be_px = round(actual_entry + pts_be, 2)
+        tgt_px = round(actual_entry + pts_tgt, 2)
+        sl_px = round(max(0.05, actual_entry - pts_sl), 2)
+        risk_rs = round((actual_entry - sl_px) * lot_sz, 0)
+    else:
+        be_px = round(max(0.05, actual_entry - pts_be), 2)
+        tgt_px = round(max(0.05, actual_entry - pts_tgt), 2)
+        sl_px = round(actual_entry + pts_sl, 2)
+        risk_rs = round(pts_sl * lot_sz, 0)
+    st.markdown(
+        f"<div class='mk-card' style='margin-top:16px;padding:7px 12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;'>"
+        f"<span class='mk-meta'>ENTRY: <b style='color:#f8fafc;'>₹{actual_entry:.2f}</b></span>"
+        f"<span class='mk-meta'>LOCK BE (+₹1k): <b style='color:#7dd3fc;'>₹{be_px:.2f}</b></span>"
+        f"<span class='mk-meta'>TARGET (+₹2.5k): <b style='color:#34d399;'>₹{tgt_px:.2f}</b></span>"
+        f"<span class='mk-meta'>MAX SL (-₹{int(risk_rs)}): <b style='color:#f87171;'>₹{sl_px:.2f}</b></span>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+
 if not sell_list:
     st.caption("No MTF-aligned Option Selling setups active yet (unlocks >= 09:35 / 10:00 IST).")
 else:
