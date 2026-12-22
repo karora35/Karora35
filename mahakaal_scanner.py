@@ -549,6 +549,7 @@ def render_radar_card(item: dict, lane_cls: str, pill_cls: str) -> str:
 st.markdown(f"<div class='mk-sec-bar sec-amber'>🛡️ TOP 5 NSE OPTION SELLING & TRAP SETUPS · 5M + 15M MTF ({len(sell_list)})</div>", unsafe_allow_html=True)
 
 
+calc1, calc2, calc3 = st.columns([1.1, 1.2, 2.7])
 with calc1:
     calc_side = st.selectbox("Trade Side", ["Option Buy", "Option Sell"], key="calc_side")
 with calc2:
@@ -573,6 +574,7 @@ with calc3:
         f"</div>",
         unsafe_allow_html=True,
     )
+
 
 
 if not sell_list:
