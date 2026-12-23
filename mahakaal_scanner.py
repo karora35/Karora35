@@ -819,6 +819,8 @@ if not hist_df.empty:
 
 st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
 mute_voice = st.toggle("🔇 Mute Voice Alerts (NSE & MCX)", value=False, key="mute_voice")
+if mute_voice:
+    components.html("<script>try{if('speechSynthesis'in window){window.speechSynthesis.cancel();}}catch(e){}</script>", height=0)
 
 _orig_play_voice = play_radar_voice
 def play_radar_voice(alerts: list[str]):
@@ -829,4 +831,3 @@ def play_radar_voice(alerts: list[str]):
     if not is_mcx_msg and not (dt.time(9, 15) <= now_t <= dt.time(15, 30)):
         return
     _orig_play_voice(alerts)
-
