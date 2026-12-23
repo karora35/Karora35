@@ -283,7 +283,9 @@ def scan_nse_mtf(batch_map: dict, replay_date: dt.date | None = None, low_margin
         for idx in range(4, end_idx):
             curr_bar = day_df.iloc[idx]
             bar_time = curr_bar.name.time()
-            if bar_time < dt.time(9, 35) or bar_time > dt.time(14, 30):
+            if bar_time < dt.time(9, 35) or bar_time > dt.time(15, 5):
+                continue
+
                 continue
             spot, lo_b, hi_b = float(curr_bar["Close"]), float(curr_bar["Low"]), float(curr_bar["High"])
             ema5, st_dir, st_val = float(curr_bar["EMA5"]), int(curr_bar["ST_DIR"]), float(curr_bar["ST_VAL"])
@@ -318,6 +320,15 @@ def scan_nse_mtf(batch_map: dict, replay_date: dt.date | None = None, low_margin
             two_bar_dn = spot < rb_lo and prev_close < rb_lo
             f50 = round(rb_lo + rng1 * 0.50, 2)
             rest_df = day_df.iloc[idx + 1:] if is_replay else pd.DataFrame()
+
+
+            is_late_scalp = bar_time >= dt.time(14, 30)
+            vol_avg = float(day_df["Volume"].iloc[max(0, idx - 20):idx].mean()) if "Volume" in day_df.columns else 0.0
+            vol_ok = (vol_avg == 0) or (float(curr_bar["Volume"]) >= 1.5 * vol_avg)
+            if is_late_scalp and (abs(day_chg) < 1.75 or not vol_ok):
+                continue
+
+            
             matched = False
 
             if rb_width_pct >= 0.50 and abs(day_chg) >= 1.15 and iv_est <= 32.0:
@@ -338,7 +349,8 @@ def scan_nse_mtf(batch_map: dict, replay_date: dt.date | None = None, low_margin
                     buy_setups.append({"Symbol": sym, "Strike": atm, "OptType": "PE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} BUY PE @{sig_time}{gl_badge}", "Action": f"BUY {int(atm) if atm.is_integer() else atm} PE @ ~₹{prem}", "T1": round(prem + d1_pts, 1), "T2": round(prem + d2_pts, 1), "SL": round(max(1.0, prem - sl_pts), 1), "SpotT1": t1_spot, "SpotT2": t2_spot, "SpotSL": f50, "Outcome": eval_replay_outcome(rest_df, spot, f50, t1_spot, t2_spot, False) if is_replay else "", "Score": abs(final_chg) + rb_width_pct})
                     matched = True
 
-            if not matched:
+                if not matched and not is_late_scalp:
+
                 if two_bar_up and spot > ema5 and st_dir == 1 and spot > sma30:
                     strike = math.floor((rb_lo - rng1) / step) * step
                     prem = max(7.0, est_option_prem(spot, strike, "PE", iv_est))
