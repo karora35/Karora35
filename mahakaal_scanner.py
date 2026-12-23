@@ -349,35 +349,27 @@ def scan_nse_mtf(batch_map: dict, replay_date: dt.date | None = None, low_margin
                     buy_setups.append({"Symbol": sym, "Strike": atm, "OptType": "PE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} BUY PE @{sig_time}{gl_badge}", "Action": f"BUY {int(atm) if atm.is_integer() else atm} PE @ ~₹{prem}", "T1": round(prem + d1_pts, 1), "T2": round(prem + d2_pts, 1), "SL": round(max(1.0, prem - sl_pts), 1), "SpotT1": t1_spot, "SpotT2": t2_spot, "SpotSL": f50, "Outcome": eval_replay_outcome(rest_df, spot, f50, t1_spot, t2_spot, False) if is_replay else "", "Score": abs(final_chg) + rb_width_pct})
                     matched = True
 
-                           if not matched and not is_late_scalp:
-                if two_bar_up and spot > ema5 and st_dir == 1 and spot > sma30:
-                    strike = math.floor((rb_lo - rng1) / step) * step
-                    prem = max(7.0, est_option_prem(spot, strike, "PE", iv_est))
-                    t1_spot, t2_spot = round(rb_hi + rng1, 2), round(rb_hi + 2 * rng1, 2)
-                    d1_pts = max(1.0, round((t1_spot - spot) * 0.28, 1))
-                    d2_pts = max(d1_pts + 0.5, round((t2_spot - spot) * 0.28, 1))
-                    sl_pts = max(1.5, round((spot - rb_lo) * 0.30, 1))
-                    sell_setups.append({"Symbol": sym, "Strike": strike, "OptType": "PE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} SAFE SELL PE @{sig_time}{gl_badge}", "Action": f"SELL {int(strike) if strike.is_integer() else strike} PE @ ~₹{prem}", "T1": round(max(1.5, prem - d1_pts), 1), "T2": round(max(0.5, prem - d2_pts), 1), "SL": round(prem + sl_pts, 1), "SpotT1": t1_spot, "SpotT2": t2_spot, "SpotSL": rb_lo, "Outcome": eval_replay_outcome(rest_df, spot, rb_lo, t1_spot, t2_spot, True) if is_replay else "", "Score": rb_width_pct})
-                    matched = True
-                elif two_bar_dn and spot < ema5 and st_dir == -1 and spot < sma30:
-                    strike = math.ceil((rb_hi + rng1) / step) * step
-                    prem = max(7.0, est_option_prem(spot, strike, "CE", iv_est))
-                    t1_spot, t2_spot = round(rb_lo - rng1, 2), round(rb_lo - 2 * rng1, 2)
-                    d1_pts = max(1.0, round((spot - t1_spot) * 0.28, 1))
-                    d2_pts = max(d1_pts + 0.5, round((spot - t2_spot) * 0.28, 1))
-                    sl_pts = max(1.5, round((rb_hi - spot) * 0.30, 1))
-                    sell_setups.append({"Symbol": sym, "Strike": strike, "OptType": "CE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} SAFE SELL CE @{sig_time}{gl_badge}", "Action": f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}", "T1": round(max(1.5, prem - d1_pts), 1), "T2": round(max(0.5, prem - d2_pts), 1), "SL": round(prem + sl_pts, 1), "SpotT1": t1_spot, "SpotT2": t2_spot, "SpotSL": rb_hi, "Outcome": eval_replay_outcome(rest_df, spot, rb_hi, t1_spot, t2_spot, False) if is_replay else "", "Score": rb_width_pct})
-                    matched = True
+            if not matched and not is_late_scalp:
+                    if two_bar_up and spot > ema5 and st_dir == 1 and spot > sma30:
+                        strike = math.floor((rb_lo - rng1) / step) * step
+                        prem = max(7.0, est_option_prem(spot, strike, "PE", iv_est))
+                        t1_spot, t2_spot = round(rb_hi + rng1, 2), round(rb_hi + 2 * rng1, 2)
+                        d1_pts = max(1.0, round((t1_spot - spot) * 0.28, 1))
+                        d2_pts = max(d1_pts + 0.5, round((t2_spot - spot) * 0.28, 1))
+                        sl_pts = max(1.5, round((spot - rb_lo) * 0.30, 1))
+                        sell_setups.append({"Symbol": sym, "Strike": strike, "OptType": "PE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} SAFE SELL PE @{sig_time}{gl_badge}", "Action": f"SELL {int(strike) if strike.is_integer() else strike} PE @ ~₹{prem}", "T1": round(max(1.5, prem - d1_pts), 1), "T2": round(max(0.5, prem - d2_pts), 1), "SL": round(prem + sl_pts, 1), "SpotT1": t1_spot, "SpotT2": t2_spot, "SpotSL": rb_lo, "Outcome": eval_replay_outcome(rest_df, spot, rb_lo, t1_spot, t2_spot, True) if is_replay else "", "Score": rb_width_pct})
+                        matched = True
+                    elif two_bar_dn and spot < ema5 and st_dir == -1 and spot < sma30:
+                        strike = math.ceil((rb_hi + rng1) / step) * step
+                        prem = max(7.0, est_option_prem(spot, strike, "CE", iv_est))
+                        t1_spot, t2_spot = round(rb_lo - rng1, 2), round(rb_lo - 2 * rng1, 2)
+                        d1_pts = max(1.0, round((spot - t1_spot) * 0.28, 1))
+                        d2_pts = max(d1_pts + 0.5, round((spot - t2_spot) * 0.28, 1))
+                        sl_pts = max(1.5, round((rb_hi - spot) * 0.30, 1))
+                        sell_setups.append({"Symbol": sym, "Strike": strike, "OptType": "CE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} SAFE SELL CE @{sig_time}{gl_badge}", "Action": f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}", "T1": round(max(1.5, prem - d1_pts), 1), "T2": round(max(0.5, prem - d2_pts), 1), "SL": round(prem + sl_pts, 1), "SpotT1": t1_spot, "SpotT2": t2_spot, "SpotSL": rb_hi, "Outcome": eval_replay_outcome(rest_df, spot, rb_hi, t1_spot, t2_spot, False) if is_replay else "", "Score": rb_width_pct})
+                        matched = True
 
-                elif two_bar_dn and spot < ema5 and st_dir == -1 and spot < sma30:
-                    strike = math.ceil((rb_hi + rng1) / step) * step
-                    prem = max(7.0, est_option_prem(spot, strike, "CE", iv_est))
-                    t1_spot, t2_spot = round(rb_lo - rng1, 2), round(rb_lo - 2 * rng1, 2)
-                    d1_pts = max(1.0, round((spot - t1_spot) * 0.28, 1))
-                    d2_pts = max(d1_pts + 0.5, round((spot - t2_spot) * 0.28, 1))
-                    sl_pts = max(1.5, round((rb_hi - spot) * 0.30, 1))
-                    sell_setups.append({"Symbol": sym, "Strike": strike, "OptType": "CE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} SAFE SELL CE @{sig_time}{gl_badge}", "Action": f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}", "T1": round(max(1.5, prem - d1_pts), 1), "T2": round(max(0.5, prem - d2_pts), 1), "SL": round(prem + sl_pts, 1), "SpotT1": t1_spot, "SpotT2": t2_spot, "SpotSL": rb_hi, "Outcome": eval_replay_outcome(rest_df, spot, rb_hi, t1_spot, t2_spot, False) if is_replay else "", "Score": rb_width_pct})
-                    matched = True
+                
             if matched:
                 break
 
