@@ -411,7 +411,7 @@ def scan_mcx_30m():
             red_bars = today_df[today_df["Close"] < today_df["Open"]]
         if red_bars.empty:
             continue
-               rb = red_bars.iloc[0]
+        rb = red_bars.iloc[0]
         rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
         rng1 = round(max(rb_hi - rb_lo, 0.05), 2)
         f50 = round(rb_lo + rng1 * 0.50, 2)
