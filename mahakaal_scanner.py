@@ -400,19 +400,28 @@ def scan_mcx_30m():
 
 
 
-hdr1, hdr2 = st.columns([4.2, 1.3])
+hdr1, hdr2, hdr3, hdr4 = st.columns([3.4, 0.9, 1.0, 1.2])
 with hdr1:
     st.markdown(
         "<div class='mk-header' style='margin-bottom:0;'>"
         "<div><div class='mk-title'>⚡ MAHAKAAL · NSE & MCX 1-LOT OPTION RADAR</div>"
         "<div class='mk-sub-tag'>5m + 15m Multi-Timeframe Intelligence · Session 1 (09:15) & Session 2 (12:45)</div></div>"
-        "<div style='text-align:right;font-size:11px;color:#34d399;font-weight:700;'>● LIVE MTF ENGINE</div>"
+        f"<div style='text-align:right;font-size:11px;color:#34d399;font-weight:700;'>● {dt.datetime.now(IST).strftime('%H:%M:%S')} IST</div>"
         "</div>",
         unsafe_allow_html=True,
     )
 with hdr2:
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-    low_margin_only = st.toggle("💰 Low Margin (≤₹1.1L)", value=False)
+    if st.button("🔄 Refresh", use_container_width=True):
+        st.cache_data.clear()
+        st.rerun()
+with hdr3:
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    auto_ref = st.toggle("⏱️ Auto 60s", value=True)
+with hdr4:
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    low_margin_only = st.toggle("💰 Low Margin", value=False)
+
 
 SEARCH_OPTIONS = sorted(list(dict.fromkeys(
     [f"{sym} · {name.title()}" for name, sym in NAME_TO_TICKER.items()] +
@@ -628,3 +637,10 @@ if pasted_img is not None or up_file is not None:
 hist_df = load_journal()
 if not hist_df.empty:
     st.dataframe(hist_df, use_container_width=True)
+
+if auto_ref and not replay_on:
+    components.html(
+        "<script>setTimeout(function(){ window.parent.location.reload(); }, 60000);</script>",
+        height=0,
+    )
+
