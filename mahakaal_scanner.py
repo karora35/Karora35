@@ -453,7 +453,7 @@ with top4:
     lot_sz = st.number_input("1-Lot Size", min_value=1, value=325, step=25)
 
 pts_be, pts_tgt, pts_sl = round(1000.0 / lot_sz, 2), round(2500.0 / lot_sz, 2), round(1500.0 / lot_sz, 2)
-st.markdown(f"<div class='mk-sec-bar sec-blue'>🛡️ 1-LOT DISCIPLINE (LOT {lot_sz}): BE +₹1,000 ({pts_be} PTS) · TGT +₹2,500 ({pts_tgt} PTS) · MAX SL -₹1,500 ({pts_sl} PTS) · 14:30 CUTOFF</div>", unsafe_allow_html=True)
+st.markdown(f"<div class='mk-sec-bar sec-blue'>🛡️ 1-LOT DISCIPLINE & SHAKTI 1×RNG1 CALCULATOR (LOT {lot_sz} · MAX RISK -₹1,500 / {pts_sl} PTS)</div>", unsafe_allow_html=True)
 
 calc1, calc2, calc3 = st.columns([1.1, 1.2, 2.7])
 with calc1:
@@ -461,20 +461,37 @@ with calc1:
 with calc2:
     actual_entry = st.number_input("Actual Entry Price (₹)", min_value=0.5, value=8.0, step=0.25, key="act_ent")
 with calc3:
+    delta = 0.50 if calc_side == "Option Buy" else 0.28
+    t1_pts, t2_pts, rb_sl_pts = pts_be, pts_tgt, pts_sl
+    lbl_src = "Rupee Rule"
+    if selected_stocks:
+        sel_sym = selected_stocks[0].split("·")[0].strip()
+        quick_map = fetch_nse_batch((sel_sym,), period="30d" if replay_on else "5d")
+        q_info = inspect_single_stock(sel_sym, quick_map, replay_date=replay_dt if replay_on else None)
+        if q_info:
+            rng_move = abs(q_info["SpotT1"] - q_info["Spot"])
+            t1_pts = max(1.0, round(rng_move * delta, 2))
+            t2_pts = max(t1_pts + 1.0, round(abs(q_info["SpotT2"] - q_info["Spot"]) * delta, 2))
+            rb_edge = q_info["RB_Lo"] if calc_side == "Option Buy" else q_info["RB_Hi"]
+            rb_sl_pts = min(pts_sl, max(1.0, round(abs(q_info["Spot"] - rb_edge) * delta, 2)))
+            lbl_src = f"{sel_sym} 1×rng1"
     if calc_side == "Option Buy":
-        be_px, tgt_px, sl_px = round(actual_entry + pts_be, 2), round(actual_entry + pts_tgt, 2), round(max(0.05, actual_entry - pts_sl), 2)
-        risk_rs = round((actual_entry - sl_px) * lot_sz, 0)
+        be_px, t1_px, t2_px = round(actual_entry + min(pts_be, t1_pts * 0.6), 2), round(actual_entry + t1_pts, 2), round(actual_entry + t2_pts, 2)
+        sl_px = round(max(0.05, actual_entry - rb_sl_pts), 2)
     else:
-        be_px, tgt_px, sl_px = round(max(0.05, actual_entry - pts_be), 2), round(max(0.05, actual_entry - pts_tgt), 2), round(actual_entry + pts_sl, 2)
-        risk_rs = round(pts_sl * lot_sz, 0)
+        be_px, t1_px, t2_px = round(max(0.05, actual_entry - min(pts_be, t1_pts * 0.6)), 2), round(max(0.05, actual_entry - t1_pts), 2), round(max(0.05, actual_entry - t2_pts), 2)
+        sl_px = round(actual_entry + rb_sl_pts, 2)
+    risk_rs = round(abs(actual_entry - sl_px) * lot_sz, 0)
     st.markdown(
         f"<div class='mk-card' style='margin-top:16px;padding:7px 12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;'>"
-        f"<span class='mk-meta'>ENTRY: <b style='color:#f8fafc;'>₹{actual_entry:.2f}</b></span>"
-        f"<span class='mk-meta'>LOCK BE (+₹1k): <b style='color:#7dd3fc;'>₹{be_px:.2f}</b></span>"
-        f"<span class='mk-meta'>TARGET (+₹2.5k): <b style='color:#34d399;'>₹{tgt_px:.2f}</b></span>"
-        f"<span class='mk-meta'>MAX SL (-₹{int(risk_rs)}): <b style='color:#f87171;'>₹{sl_px:.2f}</b></span></div>",
+        f"<span class='mk-meta'>[{lbl_src}] ENTRY: <b style='color:#f8fafc;'>₹{actual_entry:.2f}</b></span>"
+        f"<span class='mk-meta'>LOCK BE: <b style='color:#7dd3fc;'>₹{be_px:.2f}</b></span>"
+        f"<span class='mk-meta'>T1 (1×RB): <b style='color:#34d399;'>₹{t1_px:.2f}</b></span>"
+        f"<span class='mk-meta'>T2 (2×RB): <b style='color:#a7f3d0;'>₹{t2_px:.2f}</b></span>"
+        f"<span class='mk-meta'>SL (-₹{int(risk_rs)}): <b style='color:#f87171;'>₹{sl_px:.2f}</b></span></div>",
         unsafe_allow_html=True,
     )
+
 
 
 
