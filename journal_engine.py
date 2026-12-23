@@ -36,10 +36,9 @@ def save_to_journal(df: pd.DataFrame):
     if not ws.get_all_values():
         ws.append_row(COLS)
     out = df.reindex(columns=COLS, fill_value="")
-    rows = out.astype(str).values.tolist()
-    ws.append_rows(rows, value_input_option="USER_ENTERED")
+    ws.append_rows(out.astype(str).values.tolist(), value_input_option="USER_ENTERED")
 
-def _pair_legs(legs: list[dict]) -> pd.DataFrame:
+def _pair_legs(legs: list) -> pd.DataFrame:
     buys = [x for x in legs if x["side"] == "BUY"]
     sells = [x for x in legs if x["side"] == "SELL"]
     paired = []
@@ -53,16 +52,9 @@ def _pair_legs(legs: list[dict]) -> pd.DataFrame:
         c = b["contract"]
         sym = c.split("-")[1] if "-" in c else c.split()[0]
         paired.append({
-            "Date": b["date"],
-            "Symbol": sym,
-            "Contract": c,
-            "Qty": qty,
-            "Buy Price": b["price"],
-            "Sell Price": s["price"],
-            "Points": pts,
-            "Gross P&L": gross,
-            "Brokerage": brok,
-            "Net P&L": net,
+            "Date": b["date"], "Symbol": sym, "Contract": c, "Qty": qty,
+            "Buy Price": b["price"], "Sell Price": s["price"], "Points": pts,
+            "Gross P&L": gross, "Brokerage": brok, "Net P&L": net,
             "Status": "WIN" if net > 0 else "LOSS",
         })
     return pd.DataFrame(paired)
@@ -75,39 +67,31 @@ def parse_icici_any(pil_image=None, uploaded_file=None) -> pd.DataFrame:
         raw_df.columns = [str(c).strip().lower() for c in raw_df.columns]
         for _, r in raw_df.iterrows():
             txt = " ".join(str(v) for v in r.values)
-            if re.search(r"\bBUY\b", txt, re.I):
-                side = "BUY"
-            elif re.search(r"\bSELL\b", txt, re.I):
-                side = "SELL"
-            else:
+            side = "BUY" if re.search(r"\bBUY\b", txt, re.I) else ("SELL" if re.search(r"\bSELL\b", txt, re.I) else "")
+            if not side:
                 continue
-            contract = next((str(r[c]) for c in raw_df.columns if any(k in c for k in ("contract", "scrip", "descriptor"))), "OPT")
-            date_s = next((str(r[c]) for c in raw_df.columns if "date" in c), "")
-            qty = int(float(next((r[c]) for c in raw_df.columns if "qty" in c or "quantity" in c), 0)))
-            price = float(next((r[c]) for c in raw_df.columns if "price" in c or "rate" in c), 0))
-            brok = float(next((r[c]) for c in raw_df.columns if "brok" in c), 0) or 0)
+            c_col = [c for c in raw_df.columns if any(k in c for k in ("contract", "scrip", "descriptor"))]
+            d_col = [c for c in raw_df.columns if "date" in c]
+            q_col = [c for c in raw_df.columns if "qty" in c or "quantity" in c]
+            p_col = [c for c in raw_df.columns if "price" in c or "rate" in c]
+            b_col = [c for c in raw_df.columns if "brok" in c]
+            contract = str(r[c_col[0]]) if c_col else "OPT"
+            date_s = str(r[d_col[0]]) if d_col else ""
+            qty = int(float(r[q_col[0]])) if q_col else 0
+            price = float(r[p_col[0]]) if p_col else 0.0
+            brok = float(r[b_col[0]] or 0) if b_col else 0.0
             if qty > 0 and price > 0:
-                legs.append({
-                    "date": date_s, "contract": contract.strip(),
-                    "side": side, "qty": qty, "price": price, "brok": brok
-                })
+                legs.append({"date": date_s, "contract": contract.strip(), "side": side, "qty": qty, "price": price, "brok": brok})
         return _pair_legs(legs)
 
     if pil_image is not None and pytesseract is not None:
         try:
             text = pytesseract.image_to_string(pil_image, config="--psm 6")
-            pat = re.compile(
-                r"(OPT-[A-Z0-9-]+).*?(\d{1,2}-[A-Za-z]{3}-\d{4}).*?(Buy|Sell)\s+(\d+)\s+[\d,.]+\s+([\d,.]+)",
-                re.I,
-            )
+            pat = re.compile(r"(OPT-[A-Z0-9-]+).*?(\d{1,2}-[A-Za-z]{3}-\d{4}).*?(Buy|Sell)\s+(\d+)\s+[\d,.]+\s+([\d,.]+)", re.I)
             for m in pat.finditer(text):
                 legs.append({
-                    "contract": m.group(1).upper(),
-                    "date": m.group(2),
-                    "side": m.group(3).upper(),
-                    "qty": int(m.group(4)),
-                    "price": float(m.group(5).replace(",", "")),
-                    "brok": 0.0,
+                    "contract": m.group(1).upper(), "date": m.group(2), "side": m.group(3).upper(),
+                    "qty": int(m.group(4)), "price": float(m.group(5).replace(",", "")), "brok": 0.0,
                 })
         except Exception:
             pass
