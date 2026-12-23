@@ -7,3 +7,4 @@ easyocr
 streamlit-paste-button
 gspread
 google-auth
+rapidocr-onnxruntime
