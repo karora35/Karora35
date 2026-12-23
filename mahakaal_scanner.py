@@ -411,14 +411,23 @@ def scan_mcx_30m():
             red_bars = today_df[today_df["Close"] < today_df["Open"]]
         if red_bars.empty:
             continue
-        rb, curr = red_bars.iloc[0], today_df.iloc[-1]
-        spot, ema5 = float(curr["Close"]), float(curr["EMA5"])
+               rb = red_bars.iloc[0]
         rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
         rng1 = round(max(rb_hi - rb_lo, 0.05), 2)
         f50 = round(rb_lo + rng1 * 0.50, 2)
-        bull = spot > rb_hi and spot > ema5 and int(curr["ST_DIR"]) == 1
-        bear = spot < rb_lo and spot < ema5 and int(curr["ST_DIR"]) == -1
-        direction = f"{sess_tag} BULLISH (BUY CE)" if bull else (f"{sess_tag} BEARISH (BUY PE)" if bear else f"{sess_tag} INSIDE 30m RB")
+        after_rb = today_df[today_df.index > rb.name]
+        trig_time, bull, bear = "", False, False
+        for ts_b, r_b in after_rb.iterrows():
+            c_b, e_b, d_b = float(r_b["Close"]), float(r_b["EMA5"]), int(r_b["ST_DIR"])
+            if c_b > rb_hi and c_b > e_b and d_b == 1:
+                bull, trig_time = True, f" @{ts_b.strftime('%H:%M')}"
+                break
+            elif c_b < rb_lo and c_b < e_b and d_b == -1:
+                bear, trig_time = True, f" @{ts_b.strftime('%H:%M')}"
+                break
+        curr = today_df.iloc[-1]
+        spot, ema5 = float(curr["Close"]), float(curr["EMA5"])
+        direction = f"{sess_tag} BEARISH (BUY PE){trig_time}" if bear else (f"{sess_tag} BULLISH (BUY CE){trig_time}" if bull else f"{sess_tag} INSIDE 30m RB")
         mcx_cards.append({
             "Name": name, "Spot": round(spot, 2), "RB_Lo": rb_lo, "RB_Hi": rb_hi,
             "EMA5": round(ema5, 2), "ST": round(float(curr["ST_VAL"]), 2),
@@ -427,6 +436,7 @@ def scan_mcx_30m():
             "T2": round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2),
             "PinSL": f50, "Active": bull or bear,
         })
+
     return mcx_cards
 
 
