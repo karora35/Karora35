@@ -554,6 +554,14 @@ def render_live_radar_section():
     if not replay_on and now_ist.time() >= dt.time(14, 30):
         st.markdown("<div class='mk-sec-bar sec-red'>🛑 14:30 IST HARD CUTOFF ACTIVE — NO NEW ENTRIES ALLOWED (LATE GAMMA & SLIPPAGE GUARD)</div>", unsafe_allow_html=True)
 
+    custom_list = [item.split("·")[0].strip() for item in selected_stocks]
+    gl_10, top_g_set, top_l_set = fetch_top_gainers_losers_10()
+    all_syms = tuple(dict.fromkeys(custom_list + NSE_UNIVERSE + gl_10))
+    active_dt = replay_dt if replay_on else None
+    batch_map = fetch_nse_batch(all_syms, period="30d" if replay_on else "5d")
+
+
+    
     batch_map = fetch_nse_batch(all_syms, period="30d" if replay_on else "5d")
 
     if "announced_signals" not in st.session_state:
