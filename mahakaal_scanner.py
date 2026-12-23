@@ -661,7 +661,7 @@ def render_live_radar_section():
     if "announced_signals" not in st.session_state:
         st.session_state["announced_signals"] = set()
     new_spoken = []
-        for item in (buy_list + sell_list):
+    for item in (buy_list + sell_list):
         sig_id = f"{now_ist.date()}_{item['Symbol']}_{item['Tag']}"
         if sig_id not in st.session_state["announced_signals"]:
             st.session_state["announced_signals"].add(sig_id)
