@@ -661,15 +661,16 @@ def render_live_radar_section():
     if "announced_signals" not in st.session_state:
         st.session_state["announced_signals"] = set()
     new_spoken = []
-    for item in (buy_list + sell_list):
+        for item in (buy_list + sell_list):
         sig_id = f"{now_ist.date()}_{item['Symbol']}_{item['Tag']}"
         if sig_id not in st.session_state["announced_signals"]:
             st.session_state["announced_signals"].add(sig_id)
             if not replay_on:
                 new_spoken.append(f"{item['Symbol']} {item['Action']}")
-       if new_spoken and now_ist.time() <= dt.time(15, 30):
+    if new_spoken and now_ist.time() <= dt.time(15, 30):
         play_radar_voice(new_spoken)
         st.toast(f"🚨 NSE SIGNAL: {new_spoken[0]}", icon="🔥")
+
 
 
     st.markdown(f"<div class='mk-sec-bar sec-amber'>🛡️ TOP 5 NSE OPTION SELLING & TRAP SETUPS · SHAKTI 1×RNG1 ({len(sell_list)}/{len(all_syms)})</div>", unsafe_allow_html=True)
