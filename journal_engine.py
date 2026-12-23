@@ -3,7 +3,6 @@ import numpy as np
 import pandas as pd
 import gspread
 import streamlit as st
-from google.oauth2.service_account import Credentials
 
 try:
     from rapidocr_onnxruntime import RapidOCR
@@ -11,10 +10,6 @@ try:
 except Exception:
     _OCR = None
 
-SCOPES = [
-    "https://googleapis.com",
-    "https://googleapis.com",
-]
 COLS = [
     "Date", "Symbol", "Contract", "Qty", "Sell Price",
     "Buy Price", "Points", "Gross P&L", "Brokerage", "Net P&L", "Status"
@@ -22,8 +17,9 @@ COLS = [
 
 def _get_sheet():
     info = dict(st.secrets["gcp_service_account"])
-    creds = Credentials.from_service_account_info(info, scopes=SCOPES)
-    gc = gspread.authorize(creds)
+    if "private_key" in info:
+        info["private_key"] = info["private_key"].replace("\\n", "\n")
+    gc = gspread.service_account_from_dict(info)
     return gc.open("MAHAKAAL_Trade_Journal").sheet1
 
 def load_journal() -> pd.DataFrame:
