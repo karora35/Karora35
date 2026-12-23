@@ -105,26 +105,34 @@ def fetch_nse_ban_list() -> set:
 
 @st.cache_data(ttl=120, show_spinner=False)
 def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
-    extra_pool = [
-        "ITC", "HINDUNILVR", "BRITANNIA", "TATACONSUM", "NESTLEIND", "GODREJCP", "MARICO", "DABUR",
-        "ULTRACEMCO", "GRASIM", "AMBUJACEM", "SHREECEM", "PIDILITIND", "ASTRAL", "SRF", "PIIND",
-        "IRCTC", "CONCOR", "GMRAIRPORT", "RVNL", "IRFC", "MAZDOCK", "COCHINSHIP", "HUDCO",
-        "OFSS", "KPITTECH", "TATAELXSI", "LTIM", "PAYTM", "ETERNAL", "POLICYBZR", "JUBLFOOD",
-    ]
+    hdrs = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": "https://nseindia.com",
+    }
     try:
         s = requests.Session()
-        s.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
-        s.get("https://nseindia.com", timeout=4)
-        r = s.get("https://nseindia.com", timeout=5)
+        s.headers.update(hdrs)
+        s.get("https://nseindia.com", timeout=5)
+        r = s.get("https://nseindia.com", timeout=6)
         if r.status_code == 200:
-            rows = [x for x in r.json().get("data", []) if x.get("symbol") and x.get("pChange") is not None]
-            rows.sort(key=lambda x: float(x["pChange"]), reverse=True)
-            gainers = [x["symbol"].upper() for x in rows[:5]]
-            losers = [x["symbol"].upper() for x in rows[-5:]]
+            rows = []
+            for x in r.json().get("data", []):
+                sym = str(x.get("symbol", "")).strip().upper()
+                pchg = x.get("pChange")
+                if sym and sym != "SECURITIES IN F&O" and pchg is not None:
+                    val = float(pchg)
+                    if abs(val) <= 25.0:
+                        rows.append((sym, val))
+            rows.sort(key=lambda x: x[1], reverse=True)
+            gainers = [x[0] for x in rows if x[0] not in NSE_UNIVERSE][:5]
+            losers = [x[0] for x in reversed(rows) if x[0] not in NSE_UNIVERSE][:5]
             return list(dict.fromkeys(gainers + losers)), set(gainers), set(losers)
     except Exception:
         pass
-    return extra_pool[:10], set(), set()
+    return [], set(), set()
+
 
 
 
