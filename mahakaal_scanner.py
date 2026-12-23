@@ -114,8 +114,11 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
     try:
         s = requests.Session()
         s.headers.update(hdrs)
-        s.get("https://nseindia.com", timeout=5)
-        r = s.get("https://nseindia.com", timeout=6)
+        base = "https://nseindia.com"
+        s.get(base, timeout=5)
+        r = s.get(base + "/api/equity-stockIndices?index=SECURITIES%20IN%20F%26O", timeout=6)
+
+
         if r.status_code == 200:
             rows = []
             for x in r.json().get("data", []):
