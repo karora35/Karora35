@@ -816,3 +816,17 @@ if not hist_df.empty:
     st.dataframe(hist_df, use_container_width=True)
 
 
+
+st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
+mute_voice = st.toggle("🔇 Mute Voice Alerts (NSE & MCX)", value=False, key="mute_voice")
+
+_orig_play_voice = play_radar_voice
+def play_radar_voice(alerts: list[str]):
+    if st.session_state.get("mute_voice", False):
+        return
+    now_t = dt.datetime.now(IST).time()
+    is_mcx_msg = any("MCX" in a for a in alerts)
+    if not is_mcx_msg and not (dt.time(9, 15) <= now_t <= dt.time(15, 30)):
+        return
+    _orig_play_voice(alerts)
+
