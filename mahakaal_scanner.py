@@ -479,18 +479,103 @@ with calc3:
 
 
 
+INDEX_UNIVERSE = {
+    "NIFTY": {"ticker": "^NSEI", "step": 50.0, "lot": 75},
+    "BANKNIFTY": {"ticker": "^NSEBANK", "step": 100.0, "lot": 30},
+    "SENSEX": {"ticker": "^BSESN", "step": 100.0, "lot": 20},
+}
+
+@st.cache_data(ttl=45, show_spinner=False)
+def scan_indices_buy_only(replay_date: dt.date | None = None) -> list[dict]:
+    now_ist = dt.datetime.now(IST)
+    is_replay = replay_date is not None and replay_date != now_ist.date()
+    yf_syms = [v["ticker"] for v in INDEX_UNIVERSE.values()]
+    raw_all = yf.download(yf_syms, period="30d" if is_replay else "5d", interval="5m", group_by="ticker", threads=True, progress=False)
+    cards = []
+    if raw_all is None or raw_all.empty:
+        return cards
+    is_multi = isinstance(raw_all.columns, pd.MultiIndex)
+    for name, meta in INDEX_UNIVERSE.items():
+        tk = meta["ticker"]
+        try:
+            raw = raw_all[tk].dropna(subset=["Open", "High", "Low", "Close"]).copy() if is_multi else raw_all.dropna().copy()
+        except Exception:
+            continue
+        if raw.empty:
+            continue
+        raw.index = raw.index.tz_localize("UTC").tz_convert(IST) if raw.index.tz is None else raw.index.tz_convert(IST)
+        raw_ind = compute_indicators(raw, 14, 2.2)
+        df_30m = raw_ind.resample("30min", offset="15min").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last"}).dropna()
+        df_30m["SMA5_30"] = df_30m["Close"].rolling(5, min_periods=1).mean()
+        target_day = replay_date if is_replay else raw_ind.index[-1].date()
+        day_df, day_30m = raw_ind[raw_ind.index.date == target_day], df_30m[df_30m.index.date == target_day]
+        if len(day_df) < 5 or day_30m.empty:
+            continue
+        day_open, curr = float(day_df["Open"].iloc[0]), day_df.iloc[-1]
+        spot, ema5, st_val = float(curr["Close"]), float(curr["EMA5"]), float(curr["ST_VAL"])
+        st_dir = int(curr["ST_DIR"])
+        chg = ((spot - day_open) / day_open) * 100.0
+        sma30 = float(day_30m["SMA5_30"].iloc[-1])
+        use_s2 = curr.name.time() >= dt.time(13, 0)
+        sess_tag = "S2" if use_s2 else "S1"
+        rb_win = day_df.between_time("12:50", "13:25") if use_s2 else day_df.between_time("09:20", "09:50")
+        reds = rb_win[rb_win["Close"] < rb_win["Open"]]
+        if reds.empty:
+            continue
+        rb_hi, rb_lo = round(float(reds.iloc[0]["High"]), 2), round(float(reds.iloc[0]["Low"]), 2)
+        rng1 = round(max(rb_hi - rb_lo, 5.0), 2)
+        f50 = round(rb_lo + rng1 * 0.50, 2)
+        step = meta["step"]
+        atm = int(round(spot / step) * step)
+        if spot > rb_hi and spot > ema5 and st_dir == 1 and spot > sma30:
+            prem = est_option_prem(spot, atm, "CE", 15.0, 4.0)
+            t1_s, t2_s = round(rb_hi + rng1, 2), round(rb_hi + 2 * rng1, 2)
+            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} INDEX BUY CE", "Action": f"BUY {atm} CE @ ~₹{prem}", "T1": round(prem + (t1_s - spot) * 0.50, 1), "T2": round(prem + (t2_s - spot) * 0.55, 1), "SL": round(max(5.0, prem - (spot - f50) * 0.50), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "Active": True})
+        elif spot < rb_lo and spot < ema5 and st_dir == -1 and spot < sma30:
+            prem = est_option_prem(spot, atm, "PE", 15.0, 4.0)
+            t1_s, t2_s = round(rb_lo - rng1, 2), round(rb_lo - 2 * rng1, 2)
+            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} INDEX BUY PE", "Action": f"BUY {atm} PE @ ~₹{prem}", "T1": round(prem + (spot - t1_s) * 0.50, 1), "T2": round(prem + (spot - t2_s) * 0.55, 1), "SL": round(max(5.0, prem - (f50 - spot) * 0.50), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "Active": True})
+        else:
+            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑" if st_dir == 1 else "↓", "Tag": f"{sess_tag} INSIDE RB (WAIT)", "Action": f"WAIT BREAKOUT ({rb_lo}–{rb_hi})", "T1": 0.0, "T2": 0.0, "SL": 0.0, "SpotT1": round(rb_hi + rng1, 2), "SpotT2": round(rb_lo - rng1, 2), "SpotSL": f50, "Active": False})
+    return cards
+
+
+
+
+
+
+
+
+
+
 @st.fragment(run_every=60 if (auto_ref and not replay_on) else None)
 def render_live_radar_section():
     now_ist = dt.datetime.now(IST)
     if not replay_on and now_ist.time() >= dt.time(14, 30):
         st.markdown("<div class='mk-sec-bar sec-red'>🛑 14:30 IST HARD CUTOFF ACTIVE — NO NEW ENTRIES ALLOWED (LATE GAMMA & SLIPPAGE GUARD)</div>", unsafe_allow_html=True)
 
-    custom_list = [item.split("·")[0].strip() for item in selected_stocks]
-    gl_10, top_g_set, top_l_set = fetch_top_gainers_losers_10()
-    all_syms = tuple(dict.fromkeys(custom_list + NSE_UNIVERSE + gl_10))
-    active_dt = replay_dt if replay_on else None
     batch_map = fetch_nse_batch(all_syms, period="30d" if replay_on else "5d")
 
+    if "announced_signals" not in st.session_state:
+        st.session_state["announced_signals"] = set()
+    new_spoken = []
+
+    idx_cards = scan_indices_buy_only(replay_date=active_dt)
+    st.markdown("<div class='mk-sec-bar sec-blue'>📈 INDEX OPTION BUYING RADAR (BUY CE / PE ONLY · NIFTY · BANKNIFTY · SENSEX)</div>", unsafe_allow_html=True)
+    if idx_cards:
+        ic_cols = st.columns(3)
+        for col, ic in zip(ic_cols, idx_cards):
+            if ic["Active"] and not replay_on:
+                sig_id = f"{now_ist.date()}_{ic['Symbol']}_{ic['Action']}"
+                if sig_id not in st.session_state["announced_signals"]:
+                    st.session_state["announced_signals"].add(sig_id)
+                    new_spoken.append(f"{ic['Symbol']} {ic['Action']}")
+            c_cls = "mk-card-above" if "CE" in ic["Action"] else ("mk-card-below" if "PE" in ic["Action"] else "mk-card-within")
+            p_cls = "p-green" if "CE" in ic["Action"] else ("p-red" if "PE" in ic["Action"] else "p-blue")
+            with col:
+                st.markdown(render_radar_card(ic, c_cls, p_cls), unsafe_allow_html=True)
+
+    
     if custom_list:
         insp_cols = st.columns(min(len(custom_list), 4))
         for col, sym_q in zip(insp_cols, custom_list[:4]):
