@@ -383,28 +383,52 @@ def scan_nse_mtf(batch_map: dict, replay_date: dt.date | None = None, low_margin
             item["T1"], item["T2"], item["SL"] = round(max(0.5, item["T1"] + diff), 1), round(max(0.5, item["T2"] + diff), 1), round(max(0.5, item["SL"] + diff), 1)
     return buy_setups[:5], sell_setups[:5], pd.DataFrame(movers)
 
-@st.cache_data(ttl=180, show_spinner=False)
+@st.cache_data(ttl=60, show_spinner=False)
 def scan_mcx_30m():
     mcx_cards = []
+    now_t = dt.datetime.now(IST).time()
+    if now_t >= dt.time(17, 0):
+        sess_tag, win_start, win_end = "S3-US", "17:30", "19:30"
+    elif now_t >= dt.time(13, 30):
+        sess_tag, win_start, win_end = "S2-EU", "14:00", "16:30"
+    else:
+        sess_tag, win_start, win_end = "S1-ASIA", "09:30", "12:30"
+
     for name, info in MCX_COMMODITIES.items():
         raw = yf.download(info["ticker"], period="5d", interval="30m", progress=False)
         if raw.empty:
             continue
         if isinstance(raw.columns, pd.MultiIndex):
             raw.columns = raw.columns.get_level_values(0)
-        raw.index = raw.index.tz_convert(IST)
+        raw.index = raw.index.tz_localize("UTC").tz_convert(IST) if raw.index.tz is None else raw.index.tz_convert(IST)
         raw = compute_indicators(raw, 14, 2.2)
         today_df = raw[raw.index.date == raw.index[-1].date()]
         if today_df.empty:
             continue
-        red_bars = today_df[today_df["Close"] < today_df["Open"]]
+        rb_win = today_df.between_time(win_start, win_end)
+        red_bars = rb_win[rb_win["Close"] < rb_win["Open"]]
+        if red_bars.empty:
+            red_bars = today_df[today_df["Close"] < today_df["Open"]]
         if red_bars.empty:
             continue
         rb, curr = red_bars.iloc[0], today_df.iloc[-1]
-        spot, rb_hi, rb_lo = float(curr["Close"]), round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
-        direction = "BULLISH (CE / SELL PE)" if spot > rb_hi and curr["ST_DIR"] == 1 else ("BEARISH (PE / SELL CE)" if spot < rb_lo and curr["ST_DIR"] == -1 else "INSIDE 30m RB (WAIT)")
-        mcx_cards.append({"Name": name, "Spot": round(spot, 2), "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": round(float(curr["EMA5"]), 2), "ST": round(float(curr["ST_VAL"]), 2), "ST_Dir": "↑" if curr["ST_DIR"] == 1 else "↓", "Signal": direction, "PinSL": rb_lo if curr["ST_DIR"] == 1 else rb_hi})
+        spot, ema5 = float(curr["Close"]), float(curr["EMA5"])
+        rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
+        rng1 = round(max(rb_hi - rb_lo, 0.05), 2)
+        f50 = round(rb_lo + rng1 * 0.50, 2)
+        bull = spot > rb_hi and spot > ema5 and int(curr["ST_DIR"]) == 1
+        bear = spot < rb_lo and spot < ema5 and int(curr["ST_DIR"]) == -1
+        direction = f"{sess_tag} BULLISH (BUY CE)" if bull else (f"{sess_tag} BEARISH (BUY PE)" if bear else f"{sess_tag} INSIDE 30m RB")
+        mcx_cards.append({
+            "Name": name, "Spot": round(spot, 2), "RB_Lo": rb_lo, "RB_Hi": rb_hi,
+            "EMA5": round(ema5, 2), "ST": round(float(curr["ST_VAL"]), 2),
+            "ST_Dir": "↑" if curr["ST_DIR"] == 1 else "↓", "Signal": direction,
+            "T1": round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2),
+            "T2": round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2),
+            "PinSL": f50, "Active": bull or bear,
+        })
     return mcx_cards
+
 
 def play_radar_voice(alerts: list[str]):
     if not alerts:
@@ -581,8 +605,10 @@ def scan_indices_buy_only(replay_date: dt.date | None = None) -> list[dict]:
 @st.fragment(run_every=60 if (auto_ref and not replay_on) else None)
 def render_live_radar_section():
     now_ist = dt.datetime.now(IST)
-    if not replay_on and now_ist.time() >= dt.time(14, 30):
-        st.markdown("<div class='mk-sec-bar sec-red'>🛑 14:30 IST HARD CUTOFF ACTIVE — NO NEW ENTRIES ALLOWED (LATE GAMMA & SLIPPAGE GUARD)</div>", unsafe_allow_html=True)
+        if not replay_on and dt.time(14, 30) <= now_ist.time() <= dt.time(15, 5):
+        st.markdown("<div class='mk-sec-bar sec-amber'>⚡ 14:30–15:05 LATE SCALP MODE — NSE OPTION BUY ONLY (≥1.75% MOVE + 1.5× VOL) · NO NEW SELLS</div>", unsafe_allow_html=True)
+    elif not replay_on and dt.time(15, 30) < now_ist.time() <= dt.time(23, 30):
+        st.markdown("<div class='mk-sec-bar sec-blue'>🌙 NSE CLOSED (VOICE MUTED) · MCX LIVE SESSION ACTIVE UNTIL 23:30 IST</div>", unsafe_allow_html=True)
 
     custom_list = [item.split("·")[0].strip() for item in selected_stocks]
     gl_10, top_g_set, top_l_set = fetch_top_gainers_losers_10()
@@ -592,7 +618,7 @@ def render_live_radar_section():
 
 
     
-    batch_map = fetch_nse_batch(all_syms, period="30d" if replay_on else "5d")
+    
 
     if "announced_signals" not in st.session_state:
         st.session_state["announced_signals"] = set()
@@ -640,9 +666,10 @@ def render_live_radar_section():
             st.session_state["announced_signals"].add(sig_id)
             if not replay_on:
                 new_spoken.append(f"{item['Symbol']} {item['Action']}")
-    if new_spoken:
+       if new_spoken and now_ist.time() <= dt.time(15, 30):
         play_radar_voice(new_spoken)
-        st.toast(f"🚨 NEW SIGNAL: {new_spoken[0]}", icon="🔥")
+        st.toast(f"🚨 NSE SIGNAL: {new_spoken[0]}", icon="🔥")
+
 
     st.markdown(f"<div class='mk-sec-bar sec-amber'>🛡️ TOP 5 NSE OPTION SELLING & TRAP SETUPS · SHAKTI 1×RNG1 ({len(sell_list)}/{len(all_syms)})</div>", unsafe_allow_html=True)
     if not sell_list:
@@ -664,11 +691,20 @@ def render_live_radar_section():
 
     st.markdown("<div class='mk-sec-bar sec-blue'>🛢️ MCX COMMODITY LIVE RADAR · 30M RED BAR & PINNED SL GUARD</div>", unsafe_allow_html=True)
     mcx_list = scan_mcx_30m()
-    if mcx_list:
+        if mcx_list:
+        mcx_spoken = []
         m_cols = st.columns(len(mcx_list))
         for col, m in zip(m_cols, mcx_list):
+            if m.get("Active") and not replay_on and now_ist.time() <= dt.time(23, 30):
+                mcx_id = f"{now_ist.date()}_{m['Name']}_{m['Signal']}"
+                if mcx_id not in st.session_state["announced_signals"]:
+                    st.session_state["announced_signals"].add(mcx_id)
+                    mcx_spoken.append(f"MCX {m['Name']} {m['Signal']} at {m['Spot']}")
             sig_cls = "p-green" if "BULLISH" in m["Signal"] else ("p-red" if "BEARISH" in m["Signal"] else "p-blue")
-            col.markdown(f"<div class='mk-card {'mk-card-above' if 'BULLISH' in m['Signal'] else ('mk-card-below' if 'BEARISH' in m['Signal'] else '')}'><div style='display:flex;justify-content:space-between;align-items:center;'><b style='font-size:13px;color:#f8fafc;'>{m['Name']}</b><span class='mk-pill {sig_cls}'>{m['Signal']}</span></div><div style='font-size:16px;font-weight:800;color:#ffffff;margin:2px 0;'>{m['Spot']:,.2f}</div><div class='mk-meta'>30m RB: {m['RB_Lo']}–{m['RB_Hi']} · 5EMA: {m['EMA5']} · ST: {m['ST']}{m['ST_Dir']}</div><div class='mk-meta'>Suggested Pin SL: <b style='color:#fbbf24;'>{m['PinSL']}</b></div></div>", unsafe_allow_html=True)
+            col.markdown(f"<div class='mk-card {'mk-card-above' if 'BULLISH' in m['Signal'] else ('mk-card-below' if 'BEARISH' in m['Signal'] else '')}'><div style='display:flex;justify-content:space-between;align-items:center;'><b style='font-size:13px;color:#f8fafc;'>{m['Name']}</b><span class='mk-pill {sig_cls}'>{m['Signal']}</span></div><div style='font-size:16px;font-weight:800;color:#ffffff;margin:2px 0;'>{m['Spot']:,.2f}</div><div class='mk-meta'>30m RB: {m['RB_Lo']}–{m['RB_Hi']} · 5EMA: {m['EMA5']} · ST: {m['ST']}{m['ST_Dir']}</div><div class='mk-meta'>T1: <b style='color:#34d399;'>{m['T1']}</b> · T2: <b style='color:#7dd3fc;'>{m['T2']}</b> · Mid SL: <b style='color:#fbbf24;'>{m['PinSL']}</b></div></div>", unsafe_allow_html=True)
+        if mcx_spoken:
+            play_radar_voice(mcx_spoken)
+            st.toast(f"🛢️ {mcx_spoken[0]}", icon="🔔")
 
     g1, g2, g3 = st.columns([1.2, 1.2, 1.2])
     with g1:
