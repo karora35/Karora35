@@ -1,13 +1,15 @@
 import re
+import numpy as np
 import pandas as pd
 import gspread
 import streamlit as st
 from google.oauth2.service_account import Credentials
 
 try:
-    import pytesseract
-except ImportError:
-    pytesseract = None
+    from rapidocr_onnxruntime import RapidOCR
+    _OCR = RapidOCR()
+except Exception:
+    _OCR = None
 
 SCOPES = [
     "https://googleapis.com",
@@ -84,15 +86,14 @@ def parse_icici_any(pil_image=None, uploaded_file=None) -> pd.DataFrame:
                 legs.append({"date": date_s, "contract": contract.strip(), "side": side, "qty": qty, "price": price, "brok": brok})
         return _pair_legs(legs)
 
-    if pil_image is not None and pytesseract is not None:
-        try:
-            text = pytesseract.image_to_string(pil_image, config="--psm 6")
+    if pil_image is not None and _OCR is not None:
+        res, _ = _OCR(np.array(pil_image.convert("RGB")))
+        if res:
+            text = " ".join([item[1] for item in res])
             pat = re.compile(r"(OPT-[A-Z0-9-]+).*?(\d{1,2}-[A-Za-z]{3}-\d{4}).*?(Buy|Sell)\s+(\d+)\s+[\d,.]+\s+([\d,.]+)", re.I)
             for m in pat.finditer(text):
                 legs.append({
                     "contract": m.group(1).upper(), "date": m.group(2), "side": m.group(3).upper(),
                     "qty": int(m.group(4)), "price": float(m.group(5).replace(",", "")), "brok": 0.0,
                 })
-        except Exception:
-            pass
     return _pair_legs(legs)
