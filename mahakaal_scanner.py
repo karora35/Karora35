@@ -437,3 +437,166 @@ with calc3:
 
 
 
+@st.fragment(run_every=60 if (auto_ref and not replay_on) else None)
+def render_live_radar_section():
+    now_ist = dt.datetime.now(IST)
+    if not replay_on and now_ist.time() >= dt.time(14, 30):
+        st.markdown("<div class='mk-sec-bar sec-red'>🛑 14:30 IST HARD CUTOFF ACTIVE — NO NEW ENTRIES ALLOWED (LATE GAMMA & SLIPPAGE GUARD)</div>", unsafe_allow_html=True)
+
+    custom_list = [item.split("·")[0].strip() for item in selected_stocks]
+    gl_10, top_g_set, top_l_set = fetch_top_gainers_losers_10()
+    all_syms = tuple(dict.fromkeys(custom_list + NSE_UNIVERSE + gl_10))
+    active_dt = replay_dt if replay_on else None
+    batch_map = fetch_nse_batch(all_syms, period="30d" if replay_on else "5d")
+
+    if custom_list:
+        insp_cols = st.columns(min(len(custom_list), 4))
+        for col, sym_q in zip(insp_cols, custom_list[:4]):
+            info = inspect_single_stock(sym_q, batch_map, replay_date=active_dt)
+            if info:
+                b_cls = "p-green" if "BULLISH" in info["Bias"] else ("p-red" if "BEARISH" in info["Bias"] else "p-amber")
+                col.markdown(
+                    f"<div class='mk-card mk-card-within'><div style='display:flex;justify-content:space-between;align-items:center;'>"
+                    f"<b style='font-size:14px;color:#f8fafc;'>🔍 {info['Symbol']}</b><span class='mk-pill {b_cls}'>{info['Bias']}</span></div>"
+                    f"<div style='font-size:17px;font-weight:800;color:#ffffff;margin:2px 0;'>₹{info['Spot']:,.2f} <span style='font-size:12px;color:#94a3b8;'>({info['Chg']:+.2f}%)</span></div>"
+                    f"<div class='mk-meta'>RB: {info['RB_Lo']}–{info['RB_Hi']} · 5EMA: {info['EMA5']} · 5m ST: {info['ST']}{info['ST_Dir']} · 15m ST: {info['ST15_Dir']}</div>"
+                    f"<div class='mk-meta'>Est Lot: <b>{info['Lot']}</b> · 1-Lot Sell Margin: <b style='color:#fbbf24;'>₹{info['MarginL']}L</b></div>"
+                    f"<div class='mk-act'>Buy: {info['BuyStrike']} · Safe Sell: {info['SellStrike']}</div></div>",
+                    unsafe_allow_html=True,
+                )
+
+    buy_list, sell_list, movers_df = scan_nse_mtf(batch_map, replay_date=active_dt, low_margin_only=low_margin_only, top_g=top_g_set, top_l=top_l_set)
+    if "announced_signals" not in st.session_state:
+        st.session_state["announced_signals"] = set()
+    new_spoken = []
+    for item in (buy_list + sell_list):
+        sig_id = f"{now_ist.date()}_{item['Symbol']}_{item['Tag']}"
+        if sig_id not in st.session_state["announced_signals"]:
+            st.session_state["announced_signals"].add(sig_id)
+            if not replay_on:
+                new_spoken.append(f"{item['Symbol']} {item['Action']}")
+    if new_spoken:
+        play_radar_voice(new_spoken)
+        st.toast(f"🚨 NEW SIGNAL: {new_spoken[0]}", icon="🔥")
+
+    st.markdown(f"<div class='mk-sec-bar sec-amber'>🛡️ TOP 5 NSE OPTION SELLING & TRAP SETUPS · 5M + 15M MTF ({len(sell_list)}/{len(all_syms)})</div>", unsafe_allow_html=True)
+    if not sell_list:
+        st.caption(f"No MTF-aligned Option Selling setups active yet · Scanned {len(all_syms)} stocks at {now_ist.strftime('%H:%M:%S')} IST")
+    else:
+        s_cols = st.columns(5)
+        for idx, item in enumerate(sell_list[:5]):
+            with s_cols[idx]:
+                st.markdown(render_radar_card(item, "mk-card-within", "p-amber"), unsafe_allow_html=True)
+
+    st.markdown(f"<div class='mk-sec-bar sec-green'>🚀 TOP 5 NSE HIGH-CONVICTION OPTION BUYING SETUPS · 5M + 15M MTF ({len(buy_list)}/{len(all_syms)})</div>", unsafe_allow_html=True)
+    if not buy_list:
+        st.caption("No 1.15%+ MTF-aligned Option Buying setups active yet (unlocks >= 09:35 IST).")
+    else:
+        b_cols = st.columns(5)
+        for idx, item in enumerate(buy_list[:5]):
+            with b_cols[idx]:
+                st.markdown(render_radar_card(item, "mk-card-above" if "CE" in item["Action"] else "mk-card-below", "p-green" if "CE" in item["Action"] else "p-red"), unsafe_allow_html=True)
+
+    st.markdown("<div class='mk-sec-bar sec-blue'>🛢️ MCX COMMODITY LIVE RADAR · 30M RED BAR & PINNED SL GUARD</div>", unsafe_allow_html=True)
+    mcx_list = scan_mcx_30m()
+    if mcx_list:
+        m_cols = st.columns(len(mcx_list))
+        for col, m in zip(m_cols, mcx_list):
+            sig_cls = "p-green" if "BULLISH" in m["Signal"] else ("p-red" if "BEARISH" in m["Signal"] else "p-blue")
+            col.markdown(f"<div class='mk-card {'mk-card-above' if 'BULLISH' in m['Signal'] else ('mk-card-below' if 'BEARISH' in m['Signal'] else '')}'><div style='display:flex;justify-content:space-between;align-items:center;'><b style='font-size:13px;color:#f8fafc;'>{m['Name']}</b><span class='mk-pill {sig_cls}'>{m['Signal']}</span></div><div style='font-size:16px;font-weight:800;color:#ffffff;margin:2px 0;'>{m['Spot']:,.2f}</div><div class='mk-meta'>30m RB: {m['RB_Lo']}–{m['RB_Hi']} · 5EMA: {m['EMA5']} · ST: {m['ST']}{m['ST_Dir']}</div><div class='mk-meta'>Suggested Pin SL: <b style='color:#fbbf24;'>{m['PinSL']}</b></div></div>", unsafe_allow_html=True)
+
+    g1, g2, g3 = st.columns([1.2, 1.2, 1.2])
+    with g1:
+        pin_sym = st.text_input("Pin SL Guard Symbol", placeholder="CRUDEOIL or INDIGO")
+    with g2:
+        pin_sl_price = st.number_input("Pinned Spot SL Level", min_value=0.0, value=0.0, step=0.5)
+    with g3:
+        pin_dir = st.selectbox("Alert When Spot Breaks", ["Below SL (Long Exit)", "Above SL (Short Exit)"])
+    if pin_sym.strip() and pin_sl_price > 0:
+        sym_u = pin_sym.strip().upper()
+        live_px = next((m["Spot"] for m in mcx_list if m["Name"] == sym_u), float(movers_df[movers_df["Symbol"] == sym_u]["Spot"].iloc[0]) if (not movers_df.empty and not movers_df[movers_df["Symbol"] == sym_u].empty) else None)
+        if live_px is not None:
+            breached = (pin_dir.startswith("Below") and live_px <= pin_sl_price) or (pin_dir.startswith("Above") and live_px >= pin_sl_price)
+            st.markdown(f"<div class='mk-sec-bar {'sec-red' if breached else 'sec-green'}'>{'🚨 PIN SL BREACHED' if breached else '✅ SAFE'} ON {sym_u} · LIVE: {live_px} | PIN SL: {pin_sl_price}</div>", unsafe_allow_html=True)
+            if breached:
+                play_radar_voice([f"Pin stop loss breached on {sym_u}"])
+
+
+
+
+
+render_live_radar_section()
+
+st.markdown("<div class='mk-sec-bar sec-green'>📸 AUTO-OCR TRADE JOURNAL · SINGLE GOOGLE DRIVE MASTER SHEET</div>", unsafe_allow_html=True)
+hist_df = load_journal()
+if not hist_df.empty and "Date" in hist_df.columns and len(hist_df[hist_df["Date"].astype(str).str.contains(dt.datetime.now(IST).strftime("%Y-%m-%d"))]) >= 2:
+    st.markdown("<div class='mk-sec-bar sec-red'>⛔ DAILY MAX 2 TRADES REACHED — RE-ENTRY LOCKOUT ACTIVE</div>", unsafe_allow_html=True)
+
+j1, j2, j3 = st.columns([1.1, 1.4, 0.5])
+with j1:
+    paste_res = paste_image_button("📋 Paste Tradebook (Ctrl+V)", key="paste_tb")
+with j2:
+    up_file = st.file_uploader("Upload Tradebook Screenshot / ICICI CSV / Excel", type=["png", "jpg", "jpeg", "csv", "xlsx"])
+with j3:
+    st.markdown("<div style='height:18px;'></div>", unsafe_allow_html=True)
+    if st.button("🗑️ Clear Paste", use_container_width=True):
+        st.session_state.pop("journal_img", None)
+        st.rerun()
+
+if paste_res is not None and paste_res.image_data is not None:
+    st.session_state["journal_img"] = paste_res.image_data
+if up_file is not None and up_file.name.lower().endswith((".png", ".jpg", ".jpeg")):
+    st.session_state["journal_img"] = Image.open(up_file)
+    up_file = None
+
+saved_img = st.session_state.get("journal_img")
+if saved_img is not None:
+    with st.expander("🖼️ Pasted Tradebook Preview (Click to Collapse)", expanded=True):
+        st.image(saved_img, use_container_width=True)
+
+parsed_df = pd.DataFrame()
+if saved_img is not None or up_file is not None:
+    with st.spinner("Reading trades & calculating P&L..."):
+        parsed_df = parse_icici_any(pil_image=saved_img, uploaded_file=up_file)
+
+if parsed_df.empty:
+    st.info("👇 Paste/Upload ICICI Tradebook above for auto-fill, or enter/edit rows directly below and click Save:")
+    parsed_df = pd.DataFrame([{
+        "Date": dt.datetime.now(IST).strftime("%d-%b-%Y"),
+        "Symbol": "INDIGO",
+        "Contract": "OPT-INTAVI-29-DEC-2026-5500-CE-S",
+        "Qty": 150,
+        "Buy Price": 0.0,
+        "Sell Price": 0.0,
+        "Brokerage": 40.0,
+    }])
+
+edited_df = st.data_editor(parsed_df, num_rows="dynamic", use_container_width=True, key="journal_editor")
+edited_df["Points"] = (edited_df["Sell Price"] - edited_df["Buy Price"]).round(2)
+edited_df["Gross P&L"] = (edited_df["Points"] * edited_df["Qty"]).round(2)
+edited_df["Net P&L"] = (edited_df["Gross P&L"] - edited_df["Brokerage"]).round(2)
+edited_df["Status"] = np.where(edited_df["Net P&L"] > 0, "WIN", "LOSS")
+
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Gross P&L", f"₹{edited_df['Gross P&L'].sum():,.2f}")
+m2.metric("Net P&L (After Brok)", f"₹{edited_df['Net P&L'].sum():,.2f}")
+m3.metric("Legs Closed", f"{len(edited_df)}", delta="Over Max 2 Rule!" if len(edited_df) > 2 else "Within Limit", delta_color="inverse" if len(edited_df) > 2 else "normal")
+m4.metric("Win Rate", f"{(edited_df['Net P&L'] > 0).mean() * 100:.0f}%")
+
+if st.button("💾 Append Date-Wise to Master Sheet", type="primary", use_container_width=True):
+    valid_rows = edited_df[(edited_df["Qty"] > 0) & ((edited_df["Buy Price"] > 0) | (edited_df["Sell Price"] > 0))]
+    if valid_rows.empty:
+        st.error("Enter valid Qty and Buy/Sell Price before saving.")
+    else:
+        save_to_journal(valid_rows)
+        st.session_state.pop("journal_img", None)
+        st.success("✅ Saved to MAHAKAAL_Trade_Journal!")
+        st.rerun()
+
+if not hist_df.empty:
+    st.dataframe(hist_df, use_container_width=True)
+
+
+
+
+
