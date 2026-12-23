@@ -693,7 +693,7 @@ def render_live_radar_section():
 
     st.markdown("<div class='mk-sec-bar sec-blue'>🛢️ MCX COMMODITY LIVE RADAR · 30M RED BAR & PINNED SL GUARD</div>", unsafe_allow_html=True)
     mcx_list = scan_mcx_30m()
-        if mcx_list:
+    if mcx_list:
         mcx_spoken = []
         m_cols = st.columns(len(mcx_list))
         for col, m in zip(m_cols, mcx_list):
