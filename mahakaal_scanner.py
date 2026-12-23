@@ -604,7 +604,7 @@ def scan_indices_buy_only(replay_date: dt.date | None = None) -> list[dict]:
 
 @st.fragment(run_every=60 if (auto_ref and not replay_on) else None)
 def render_live_radar_section():
-        now_ist = dt.datetime.now(IST)
+           now_ist = dt.datetime.now(IST)
     if not replay_on and dt.time(14, 30) <= now_ist.time() <= dt.time(15, 5):
         st.markdown("<div class='mk-sec-bar sec-amber'>⚡ 14:30–15:05 LATE SCALP MODE — NSE OPTION BUY ONLY (≥1.75% MOVE + 1.5× VOL) · NO NEW SELLS</div>", unsafe_allow_html=True)
     elif not replay_on and dt.time(15, 30) < now_ist.time() <= dt.time(23, 30):
