@@ -599,7 +599,7 @@ def render_terminal_radar():
 
         disp_cols = ["Time", "Outcome", "Sess", "Symbol", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
         df_disp = pd.DataFrame(all_table_rows)[disp_cols]
-                df_disp = pd.DataFrame(all_table_rows)[disp_cols].copy()
+        df_disp = pd.DataFrame(all_table_rows)[disp_cols].copy()
         df_disp["Entry"] = df_disp["Entry"].map(lambda v: f"₹{v:.1f}")
         df_disp["OptT1"] = df_disp["OptT1"].map(lambda v: f"₹{v:.1f}")
         df_disp["OptT2"] = df_disp["OptT2"].map(lambda v: f"₹{v:.1f}")
