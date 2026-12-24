@@ -108,33 +108,45 @@ def fetch_nse_ban_list() -> set:
         pass
     return set()
 
-@st.cache_data(ttl=120, show_spinner=False)
-def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
-    hdrs = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
-        "Accept": "application/json, text/plain, */*",
-        "Referer": "https://nseindia.com",
-    }
+@st.cache_data(ttl=86400, show_spinner=False)
+def fetch_all_live_fo_symbols() -> list[str]:
     try:
-        s = requests.Session()
-        s.headers.update(hdrs)
-        base = "https://nseindia.com"
-        s.get(base, timeout=5)
-        r = s.get(base + "/api/equity-stockIndices?index=SECURITIES%20IN%20F%26O", timeout=6)
+        r = requests.get("https://nseindia.com", headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
         if r.status_code == 200:
-            rows = []
-            for x in r.json().get("data", []):
-                sym = str(x.get("symbol", "")).strip().upper()
-                pchg = x.get("pChange")
-                if sym and sym != "SECURITIES IN F&O" and pchg is not None and abs(float(pchg)) <= 25.0:
-                    rows.append((sym, float(pchg)))
-            rows.sort(key=lambda x: x[1], reverse=True)
-            gainers = [x[0] for x in rows if x[0] not in NSE_UNIVERSE][:5]
-            losers = [x[0] for x in reversed(rows) if x[0] not in NSE_UNIVERSE][:5]
-            return list(dict.fromkeys(gainers + losers)), set(gainers), set(losers)
+            syms = []
+            for ln in r.text.splitlines():
+                parts = [p.strip().upper() for p in ln.split(",")]
+                if len(parts) >= 2 and parts[1].isalpha() and parts[1] not in ("SYMBOL", "UNDERLYING", "NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50"):
+                    syms.append(parts[1])
+            return list(dict.fromkeys(syms))
     except Exception:
         pass
-    return [], set(), set()
+    return []
+
+@st.cache_data(ttl=120, show_spinner=False)
+def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
+    live_fo = fetch_all_live_fo_symbols()
+    pool = [s for s in live_fo if s not in NSE_UNIVERSE]
+    if not pool:
+        return [], set(), set()
+    try:
+        raw = yf.download([f"{s}.NS" for s in pool], period="2d", interval="1d", group_by="ticker", threads=True, progress=False)
+        ranked = []
+        is_m = isinstance(raw.columns, pd.MultiIndex)
+        for s in pool:
+            sub = raw[f"{s}.NS"].dropna(subset=["Close"]) if is_m else raw.dropna(subset=["Close"])
+            if len(sub) >= 2:
+                prev_c, last_c = float(sub["Close"].iloc[-2]), float(sub["Close"].iloc[-1])
+                pct = ((last_c - prev_c) / prev_c) * 100.0
+                if abs(pct) <= 25.0:
+                    ranked.append((s, pct))
+        ranked.sort(key=lambda x: x[1], reverse=True)
+        gainers = [x[0] for x in ranked[:5]]
+        losers = [x[0] for x in ranked[-5:]]
+        return list(dict.fromkeys(gainers + losers)), set(gainers), set(losers)
+    except Exception:
+        return [], set(), set()
+
 
 
 
