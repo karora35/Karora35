@@ -399,7 +399,8 @@ def scan_indices_slim(replay_date: dt.date | None = None, use_vwap: bool = True)
                 d2_i = max(d1_i + 2.0, round(abs(t2_s - spot) * 0.55, 1))
                 sl_i = round(max(5.0, prem - abs(spot - f50) * 0.5), 1)
                 age_m = int((last_b.name - cb.name).total_seconds() // 60)
-                rest_df = day_df.iloc[idx + 1:] if is_replay else pd.DataFrame()
+                out_lbl = eval_replay_outcome(day_df.iloc[idx + 1:], f50, t1_s, t2_s, bull)
+
                 out_lbl = eval_replay_outcome(rest_df, f50, t1_s, t2_s, bull) if is_replay else ("FRESH" if age_m <= 25 else f"{age_m}m ago")
                 triggered = {"TS": cb.name, "Time": cb.name.strftime(t_fmt), "AgeMin": age_m, "Sess": sess, "Symbol": name, "RawSym": name, "Mode": "IDX BUY", "Side": f"BUY {atm} {opt_t}", "Entry": prem, "OptT1": round(prem + d1_i, 1), "OptT2": round(prem + d2_i, 1), "OptSL": sl_i, "Spot": round(last_spot, 2), "Chg%": round(((last_spot - day_open) / day_open) * 100.0, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": out_lbl, "Active": True}
                 break
@@ -598,17 +599,13 @@ def render_terminal_radar():
 
         disp_cols = ["Time", "Outcome", "Sess", "Symbol", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
         df_disp = pd.DataFrame(all_table_rows)[disp_cols]
-        st.dataframe(
-            df_disp,
-            use_container_width=True,
-            hide_index=True,
-            column_config={
-                "Entry": st.column_config.NumberColumn("Entry ₹", format="₹%.1f"),
-                "OptT1": st.column_config.NumberColumn("Opt T1", format="₹%.1f"),
-                "OptT2": st.column_config.NumberColumn("Opt T2", format="₹%.1f"),
-                "OptSL": st.column_config.NumberColumn("Opt SL", format="₹%.1f"),
-                "Spot": st.column_config.NumberColumn("Live Spot", format="%.2f"),
-                "Chg%": st.column_config.NumberColumn("Chg%", format="%+.2f%%"),
+                df_disp = pd.DataFrame(all_table_rows)[disp_cols].copy()
+        df_disp["Entry"] = df_disp["Entry"].map(lambda v: f"₹{v:.1f}")
+        df_disp["OptT1"] = df_disp["OptT1"].map(lambda v: f"₹{v:.1f}")
+        df_disp["OptT2"] = df_disp["OptT2"].map(lambda v: f"₹{v:.1f}")
+        df_disp["OptSL"] = df_disp["OptSL"].map(lambda v: f"₹{v:.1f}")
+        df_disp["Chg%"] = df_disp["Chg%"].map(lambda v: f"{v:+.2f}%")
+        st.markdown(f"<div class='mk-tbl-wrap'>{df_disp.to_html(classes='mk-tbl', index=False, escape=False)}</div>", unsafe_allow_html=True),
             },
         )
     else:
