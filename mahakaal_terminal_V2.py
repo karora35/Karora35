@@ -320,10 +320,7 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             elif not is_scalp:
                 opt_t = "PE" if bull else "CE"
                 strike = math.floor((rb_lo - rng1) / step) * step if bull else math.ceil((rb_hi + rng1) / step) * step
-                prem = est_option_prem(spot, strike, opt_t, iv_est, dte_days=4.0)
-                if prem < 3.5:
-                     strike = (strike + step) if bull else (strike - step)
-                     prem = max(1.0, est_option_prem(spot, strike, opt_t, iv_est, dte_days=4.0))
+                prem = max(1.0, est_option_prem(spot, strike, opt_t, iv_est, dte_days=4.5))
 
                 t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
                 t2_s = round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2)
