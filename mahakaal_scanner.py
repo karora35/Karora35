@@ -383,8 +383,11 @@ def scan_nse_mtf(batch_map: dict, replay_date: dt.date | None = None, low_margin
                     prem = max(7.0, est_option_prem(spot, strike, "CE", iv_est))
                     t1_s, t2_s = round(rb_lo - rng1, 2), round(rb_lo - 2 * rng1, 2)
                     sell_setups.append({"Symbol": sym, "Strike": strike, "OptType": "CE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} 3/3 SELL CE @{sig_time}{gl_badge}", "Action": f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}", "T1": round(max(1.5, prem - max(1.0, (spot - t1_s) * 0.28)), 1), "T2": round(max(0.5, prem - max(1.5, (spot - t2_s) * 0.28)), 1), "SL": round(prem + max(1.5, (rb_hi - spot) * 0.3), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_hi, "Outcome": eval_replay_outcome(rest_df, spot, rb_hi, t1_s, t2_s, False) if is_replay else "", "Score": abs(final_chg) + rb_width_pct})
-            break
-
+            pass
+    
+    buy_setups = list({x["Symbol"]: x for x in buy_setups}.values())
+    sell_setups = list({x["Symbol"]: x for x in sell_setups}.values())
+    
     buy_setups.sort(key=lambda x: x["Score"], reverse=True)
     sell_setups.sort(key=lambda x: x["Score"], reverse=True)
     for item in (buy_setups[:5] + sell_setups[:5]):
