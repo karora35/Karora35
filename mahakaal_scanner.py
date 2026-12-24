@@ -338,7 +338,7 @@ def scan_nse_mtf(batch_map: dict, replay_date: dt.date | None = None, low_margin
 
 
 
-                        bull_3of3 = (spot > rb_hi and float(day_df["Close"].iloc[idx - 1]) > rb_hi and spot > ema5 and st_dir == 1 and spot > s200_h and spot > sma30 and spot > vwap * 1.0015)
+            bull_3of3 = (spot > rb_hi and float(day_df["Close"].iloc[idx - 1]) > rb_hi and spot > ema5 and st_dir == 1 and spot > s200_h and spot > sma30 and spot > vwap * 1.0015)
             bear_3of3 = (spot < rb_lo and float(day_df["Close"].iloc[idx - 1]) < rb_lo and spot < ema5 and st_dir == -1 and spot < s200_l and spot < sma30 and spot < vwap * 0.9985)
             if not is_replay:
                 bull_3of3 = bull_3of3 and (last_spot > rb_hi and last_spot > last_ema5 and last_st == 1 and last_spot > last_s200_h and last_spot > last_sma30 and last_spot > last_vwap * 1.0015)
