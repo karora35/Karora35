@@ -586,8 +586,9 @@ def scan_indices_buy_only(replay_date: dt.date | None = None) -> list[dict]:
         day_df, day_30m = raw_ind[raw_ind.index.date == target_day], df_30m[df_30m.index.date == target_day]
         if len(day_df) < 5 or day_30m.empty:
             continue
-            day_open, curr = float(day_df["Open"].iloc[0]), day_df.iloc[-1]
+                day_open, curr = float(day_df["Open"].iloc[0]), day_df.iloc[-1]
         spot, ema5, st_val = float(curr["Close"]), float(curr["EMA5"]), float(curr["ST_VAL"])
+
         st_dir = int(curr["ST_DIR"])
         chg = ((spot - day_open) / day_open) * 100.0
         sma30 = float(day_30m["SMA5_30"].iloc[-1])
