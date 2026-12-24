@@ -15,16 +15,21 @@ st.set_page_config(page_title="MAHAKAAL | Shakti Pro Terminal", layout="wide")
 
 st.markdown("""
 <style>
-    .stApp { background-color: #06090d; color: #e2e8f0; font-family: 'Inter', sans-serif; }
+    .stApp { background-color: #06090d; color: #f8fafc; font-family: 'Inter', sans-serif; }
     header[data-testid="stHeader"] { display: none; }
     .block-container { padding: 0.65rem 1.1rem 1.8rem 1.1rem; max-width: 100%; }
     div[data-baseweb="input"], div[data-baseweb="select"] > div, .stTextInput input, .stNumberInput input, .stDateInput input {
-        background-color: #0d141b !important; color: #e2e8f0 !important; border: 1px solid #1e2d3a !important; font-size: 13px !important;
+        background-color: #0b1016 !important; color: #f8fafc !important; border: 1px solid #1e2d3a !important; font-size: 13px !important;
     }
-    div[data-baseweb="select"] ul, div[data-baseweb="popover"] { background-color: #0d141b !important; color: #e2e8f0 !important; }
-    label, .stWidgetLabel p { color: #8fa3b0 !important; font-size: 10px !important; text-transform: uppercase; letter-spacing: 0.5px; }
-    [data-testid="stFileUploader"] section { background-color: #0d141b !important; border: 1px dashed #233642 !important; color: #94a3b8 !important; }
-    [data-testid="stDataFrame"], [data-testid="stDataEditor"] { background-color: #0d141b !important; border: 1px solid #1c2a35; border-radius: 8px; }
+    div[data-baseweb="select"] ul, div[data-baseweb="popover"] { background-color: #0b1016 !important; color: #f8fafc !important; }
+    label, .stWidgetLabel p { color: #94a3b8 !important; font-size: 10px !important; text-transform: uppercase; letter-spacing: 0.5px; }
+    [data-testid="stFileUploader"] section { background-color: #0b1016 !important; border: 1px dashed #233642 !important; color: #f8fafc !important; }
+    [data-testid="stDataFrame"], [data-testid="stDataEditor"] {
+        background-color: #06090d !important; color: #f8fafc !important; border: 1px solid #1e2d3a !important; border-radius: 8px;
+        --gdg-bg-cell: #06090d; --gdg-bg-cell-medium: #0b1016; --gdg-bg-header: #0d141c; --gdg-bg-header-has-focus: #131d28;
+        --gdg-text-dark: #f8fafc; --gdg-text-medium: #e2e8f0; --gdg-text-light: #94a3b8; --gdg-text-header: #ffffff;
+        --gdg-border-color: #1e2d3a; --gdg-accent-color: #10b981;
+    }
     .mk-header { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(90deg, #091815 0%, #0c1219 55%, #1a0d12 100%); border: 1px solid #1b2e2a; border-radius: 8px; padding: 8px 14px; }
     .mk-title { font-size: 17px; font-weight: 800; color: #f8fafc; letter-spacing: 0.4px; }
     .mk-sub-tag { font-size: 11px; color: #34d399; font-weight: 600; }
@@ -33,15 +38,15 @@ st.markdown("""
     .sec-amber { background: rgba(245,158,11,0.12); color: #fbbf24; border-left: 3px solid #f59e0b; }
     .sec-red { background: rgba(239,68,68,0.14); color: #f87171; border-left: 3px solid #ef4444; }
     .sec-blue { background: rgba(56,189,248,0.12); color: #7dd3fc; border-left: 3px solid #38bdf8; }
-    .mk-strip { background: #0c1319; border: 1px solid #1b2934; border-radius: 7px; padding: 7px 9px; margin-bottom: 6px; }
-    .mk-strip-bull { border-top: 2px solid #10b981; background: linear-gradient(180deg, #0b1c17, #0c1319); }
-    .mk-strip-bear { border-top: 2px solid #ef4444; background: linear-gradient(180deg, #1d0e12, #0c1319); }
+    .mk-strip { background: #090d12; border: 1px solid #1b2934; border-radius: 7px; padding: 7px 9px; margin-bottom: 6px; }
+    .mk-strip-bull { border-top: 2px solid #10b981; background: linear-gradient(180deg, #0b1c17, #090d12); }
+    .mk-strip-bear { border-top: 2px solid #ef4444; background: linear-gradient(180deg, #1d0e12, #090d12); }
     .mk-pill { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
     .p-green { background: rgba(16,185,129,0.2); color: #34d399; }
     .p-red { background: rgba(239,68,68,0.2); color: #f87171; }
     .p-amber { background: rgba(245,158,11,0.2); color: #fbbf24; }
     .p-blue { background: rgba(56,189,248,0.2); color: #7dd3fc; }
-    .mk-meta { font-size: 11px; color: #8fa3b0; }
+    .mk-meta { font-size: 11px; color: #cbd5e1; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -51,13 +56,13 @@ NSE_UNIVERSE = [
     "RELIANCE", "TCS", "INFY", "HDFCBANK", "ICICIBANK", "SBIN", "AXISBANK", "KOTAKBANK",
     "BANKBARODA", "PNB", "CANBK", "FEDERALBNK", "IDFCFIRSTB", "INDUSINDBK", "AUBANK",
     "TATAMOTORS", "M&M", "MARUTI", "BAJAJ-AUTO", "EICHERMOT", "HEROMOTOCO", "TVSMOTOR",
-    "BAJFINANCE", "BAJAJFINSV", "SHRIRAMFIN", "CHOLAFIN", "MUTHOOTFIN", "JIOFIN",
+    "BAJFINANCE", "BAJAJFINSV", "SHRIRAMFIN", "CHOLAFIN", "MUTHOOTFIN", "JIOFIN", "LICHSGFIN",
     "SBILIFE", "HDFCLIFE", "ICICIPRULI", "HDFCAMC", "BSE", "CDSL", "MCX",
     "LT", "LTTS", "WIPRO", "TECHM", "HCLTECH", "PERSISTENT", "COFORGE", "MPHASIS",
     "SUNPHARMA", "LAURUSLABS", "CIPLA", "DRREDDY", "DIVISLAB", "LUPIN", "AUROPHARMA", "ZYDUSLIFE", "APOLLOHOSP", "MAXHEALTH",
     "ASIANPAINT", "TITAN", "TRENT", "DIXON", "HAVELLS", "POLYCAB", "VOLTAS", "BLUESTARCO",
     "DLF", "LODHA", "GODREJPROP", "OBEROIRLTY",
-    "ADANIENT", "ADANIPORTS", "ADANIGREEN", "TATASTEEL", "JSWSTEEL", "HINDALCO", "VEDL", "SAIL", "NATIONALUM",
+    "ADANIENT", "ADANIPORTS", "ADANIGREEN", "ADANIENSOL", "TATASTEEL", "JSWSTEEL", "HINDALCO", "VEDL", "SAIL", "NATIONALUM",
     "NTPC", "POWERGRID", "TATAPOWER", "COALINDIA", "ONGC", "BPCL", "IOC", "HINDPETRO", "GAIL",
     "PFC", "RECLTD", "HAL", "BEL", "BHEL", "SIEMENS", "ABB", "CUMMINSIND", "INDIGO"
 ]
@@ -67,12 +72,12 @@ EST_LOT_SIZE = {
     "M&M": 175, "MARUTI": 50, "BAJFINANCE": 125, "SHRIRAMFIN": 825, "SBILIFE": 375, "HDFCLIFE": 1100,
     "LT": 150, "LTTS": 100, "WIPRO": 3000, "TECHM": 600, "HCLTECH": 350, "SUNPHARMA": 350,
     "LAURUSLABS": 1700, "CIPLA": 325, "DRREDDY": 625, "ASIANPAINT": 250, "TITAN": 175, "TRENT": 100,
-    "DLF": 825, "LODHA": 450, "ADANIENT": 300, "ADANIPORTS": 400, "TATASTEEL": 5500, "JSWSTEEL": 675,
-    "HINDALCO": 1400, "VEDL": 2300, "SAIL": 4000, "NTPC": 1500, "POWERGRID": 1800, "COALINDIA": 1050,
-    "ONGC": 1925, "BPCL": 1800, "SRF": 250, "PIIND": 125, "BLUESTARCO": 325, "VOLTAS": 375, "INDIGO": 150,
-    "HAL": 150, "BEL": 2850, "BHEL": 2625, "BSE": 375, "CDSL": 475, "MCX": 200, "DIXON": 50,
-    "PFC": 1300, "RECLTD": 1275, "TATAPOWER": 1350, "IOC": 4875, "GAIL": 2250, "FEDERALBNK": 5000,
-    "NIFTY": 75, "BANKNIFTY": 30, "SENSEX": 20, "COFORGE": 375, "OBEROIRLTY": 350,
+    "DLF": 825, "LODHA": 450, "ADANIENT": 300, "ADANIPORTS": 400, "ADANIENSOL": 500, "TATASTEEL": 5500,
+    "JSWSTEEL": 675, "HINDALCO": 1400, "VEDL": 2300, "SAIL": 4000, "NTPC": 1500, "POWERGRID": 1800,
+    "COALINDIA": 1050, "ONGC": 1925, "BPCL": 1800, "SRF": 250, "PIIND": 125, "BLUESTARCO": 325,
+    "VOLTAS": 375, "INDIGO": 150, "HAL": 150, "BEL": 2850, "BHEL": 2625, "BSE": 375, "CDSL": 475,
+    "MCX": 200, "DIXON": 50, "PFC": 1300, "RECLTD": 1275, "TATAPOWER": 1350, "IOC": 4875, "GAIL": 2250,
+    "FEDERALBNK": 5000, "LICHSGFIN": 1000, "NIFTY": 75, "BANKNIFTY": 30, "SENSEX": 20, "COFORGE": 375, "OBEROIRLTY": 350,
 }
 INDEX_UNIVERSE = {
     "NIFTY": {"ticker": "^NSEI", "step": 50.0, "lot": 75},
@@ -95,34 +100,35 @@ def fetch_nse_ban_list() -> set:
         pass
     return set()
 
-@st.cache_data(ttl=86400, show_spinner=False)
-def fetch_all_live_fo_symbols() -> list[str]:
-    try:
-        arch = "https://nseindia.com"
-        r = requests.get(arch + "/content/fo/fo_mktlots.csv", headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
-        if r.status_code == 200:
-            syms = [ln.split(",")[1].strip().upper() for ln in r.text.splitlines() if len(ln.split(",")) >= 2 and ln.split(",")[1].strip().isalpha()]
-            return list(dict.fromkeys([s for s in syms if s not in ("SYMBOL", "UNDERLYING", "NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50")]))
-    except Exception:
-        pass
-    return []
-
-@st.cache_data(ttl=120, show_spinner=False)
+@st.cache_data(ttl=90, show_spinner=False)
 def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
-    pool = [s for s in fetch_all_live_fo_symbols() if s not in NSE_UNIVERSE]
-    if not pool:
-        return [], set(), set()
+    url = "https://tradingview.com"
+    base_filters = [
+        {"left": "exchange", "operation": "equal", "right": "NSE"},
+        {"left": "type", "operation": "equal", "right": "stock"},
+        {"left": "close", "operation": "in_range", "right": [50, 25000]},
+        {"left": "volume", "operation": "greater", "right": 500000},
+        {"left": "change", "operation": "in_range", "right": [-20, 20]},
+    ]
+    gainers, losers = [], []
     try:
-        raw = yf.download([f"{s}.NS" for s in pool], period="2d", interval="1d", group_by="ticker", threads=True, progress=False)
-        ranked, is_m = [], isinstance(raw.columns, pd.MultiIndex)
-        for s in pool:
-            sub = raw[f"{s}.NS"].dropna(subset=["Close"]) if is_m else raw.dropna(subset=["Close"])
-            if len(sub) >= 2:
-                pct = ((float(sub["Close"].iloc[-1]) - float(sub["Close"].iloc[-2])) / float(sub["Close"].iloc[-2])) * 100.0
-                if abs(pct) <= 25.0:
-                    ranked.append((s, pct))
-        ranked.sort(key=lambda x: x[1], reverse=True)
-        gainers, losers = [x[0] for x in ranked[:5]], [x[0] for x in ranked[-5:]]
+        for sort_dir, bucket in [("desc", gainers), ("asc", losers)]:
+            payload = {
+                "filter": base_filters,
+                "options": {"lang": "en"},
+                "symbols": {"query": {"types": []}, "tickers": []},
+                "columns": ["name", "close", "change"],
+                "sort": {"sortBy": "change", "sortOrder": sort_dir},
+                "range":,
+            }
+            r = requests.post(url, json=payload, timeout=5)
+            if r.status_code == 200:
+                for item in r.json().get("data", []):
+                    sym = str(item.get("d", [""])[0]).strip().upper()
+                    if sym and sym.isalpha() and sym not in NSE_UNIVERSE and sym not in bucket:
+                        bucket.append(sym)
+                    if len(bucket) >= 7:
+                        break
         return list(dict.fromkeys(gainers + losers)), set(gainers), set(losers)
     except Exception:
         return [], set(), set()
@@ -223,10 +229,11 @@ def eval_replay_outcome(rest_df: pd.DataFrame, spot_sl: float, spot_t1: float, s
     hit_t1 = (hi_a >= spot_t1) if is_bull else (lo_a <= spot_t1)
     return "T2 HIT" if (hit_t2 and not hit_sl) else ("T1 HIT" if (hit_t1 and not hit_sl) else ("SL HIT" if hit_sl else "OPEN"))
 
-def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_margin_only: bool = False, top_g: set = set(), top_l: set = set()):
+def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_margin_only: bool = False, use_vwap: bool = True, top_g: set = set(), top_l: set = set()):
     ban_set = fetch_nse_ban_list()
     now_ist = dt.datetime.now(IST)
     is_replay = replay_date is not None and replay_date != now_ist.date()
+    t_fmt = "%Y-%m-%d %H:%M" if is_replay else "%H:%M"
     latest_rows, movers = {}, []
     for sym, raw in batch_map.items():
         if sym in ban_set or raw.empty:
@@ -238,7 +245,7 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
         df_30m["SMA5_30"] = df_30m["Close"].rolling(5, min_periods=1).mean()
         target_day = replay_date if is_replay else raw_ind.index[-1].date()
         day_df, day_30m = raw_ind[raw_ind.index.date == target_day], df_30m[df_30m.index.date == target_day]
-        if len(day_df) < 5 or day_30m.empty:
+        if len(day_df) < 4 or day_30m.empty:
             continue
         day_open, last_bar = float(day_df["Open"].iloc[0]), day_df.iloc[-1]
         last_spot, last_ema5, last_st = float(last_bar["Close"]), float(last_bar["EMA5"]), int(last_bar["ST_DIR"])
@@ -249,17 +256,14 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
         if low_margin_only and est_sell_margin_lakhs(sym, last_spot) > 1.10:
             continue
         gl_tag = " 🔥G" if sym in top_g else (" ❄️L" if sym in top_l else "")
-        end_idx = len(day_df) if is_replay else max(5, len(day_df) - 1)
-        for idx in range(4, end_idx):
+        end_idx = len(day_df) if is_replay else max(4, len(day_df) - 1)
+        for idx in range(3, end_idx):
             curr_bar = day_df.iloc[idx]
             bar_time = curr_bar.name.time()
-            if bar_time < dt.time(9, 35) or bar_time > dt.time(15, 5):
+            if bar_time < dt.time(9, 25) or bar_time > dt.time(15, 5):
                 continue
-            spot, lo_b, hi_b = float(curr_bar["Close"]), float(curr_bar["Low"]), float(curr_bar["High"])
-            ema5, st_dir, vwap = float(curr_bar["EMA5"]), int(curr_bar["ST_DIR"]), float(curr_bar["VWAP"])
+            spot, ema5, st_dir, vwap = float(curr_bar["Close"]), float(curr_bar["EMA5"]), int(curr_bar["ST_DIR"]), float(curr_bar["VWAP"])
             s200_h, s200_l = float(curr_bar["SMA200_H"]), float(curr_bar["SMA200_L"])
-            if lo_b > ema5 or hi_b < ema5:
-                continue
             sub_30 = day_30m[day_30m.index <= curr_bar.name]
             if sub_30.empty:
                 continue
@@ -268,7 +272,7 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             sess = "S2" if use_s2 else "S1"
             rb_win = day_df.iloc[:idx + 1].between_time("12:50", "13:25") if use_s2 else day_df.iloc[:idx + 1].between_time("09:20", "09:50")
             red_bars = rb_win[rb_win["Close"] < rb_win["Open"]]
-            if red_bars.empty:
+            if red_bars.empty or curr_bar.name <= red_bars.iloc[0].name:
                 continue
             rb = red_bars.iloc[0]
             rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
@@ -278,20 +282,22 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             is_scalp = bar_time >= dt.time(14, 30)
             vol_avg = float(day_df["Volume"].iloc[max(0, idx - 20):idx].mean()) if "Volume" in day_df.columns else 0.0
             vol_ok = (vol_avg == 0) or (float(curr_bar["Volume"]) >= 1.4 * vol_avg)
-            if rb_pct < 0.45 or abs(day_chg) < (1.75 if is_scalp else 0.65) or (is_scalp and not vol_ok):
+            if rb_pct < 0.40 or abs(day_chg) < (1.75 if is_scalp else 0.65) or (is_scalp and not vol_ok):
                 continue
-            bull = (spot > rb_hi and float(day_df["Close"].iloc[idx - 1]) > rb_hi and spot > ema5 and st_dir == 1 and spot > s200_h and spot > sma30 and spot > vwap * 1.0015)
-            bear = (spot < rb_lo and float(day_df["Close"].iloc[idx - 1]) < rb_lo and spot < ema5 and st_dir == -1 and spot < s200_l and spot < sma30 and spot < vwap * 0.9985)
+            vw_b = (spot > vwap * 1.0005) if use_vwap else True
+            vw_s = (spot < vwap * 0.9995) if use_vwap else True
+            bull = (spot > rb_hi and spot > ema5 and st_dir == 1 and spot > s200_h and spot > sma30 and vw_b)
+            bear = (spot < rb_lo and spot < ema5 and st_dir == -1 and spot < s200_l and spot < sma30 and vw_s)
             if not is_replay:
-                bull = bull and (last_spot > rb_hi and last_spot > last_ema5 and last_st == 1 and last_spot > last_s200_h and last_spot > last_sma30 and last_spot > last_vwap * 1.0015)
-                bear = bear and (last_spot < rb_lo and last_spot < last_ema5 and last_st == -1 and last_spot < last_s200_l and last_spot < last_sma30 and last_spot < last_vwap * 0.9985)
-            if not (bull or bear):
+                bull = bull and (last_spot > rb_hi and last_spot > last_ema5 and last_st == 1 and last_spot > last_s200_h and last_spot > last_sma30 and ((last_spot > last_vwap) if use_vwap else True))
+                bear = bear and (last_spot < rb_lo and last_spot < last_ema5 and last_st == -1 and last_spot < last_s200_l and last_spot < last_sma30 and ((last_spot < last_vwap) if use_vwap else True))
+            if not (bull or bear) or sym in latest_rows:
                 continue
             step, atm = get_strike_step(spot), round(spot / get_strike_step(spot)) * get_strike_step(spot)
             iv_est, f50 = max(18.0, min(42.0, rb_pct * 24.0)), round(rb_lo + rng1 * 0.50, 2)
             rest_df = day_df.iloc[idx + 1:] if is_replay else pd.DataFrame()
             age_min = int((last_bar.name - curr_bar.name).total_seconds() // 60)
-            if rb_pct >= 0.50 and abs(day_chg) >= 1.15 and iv_est <= 32.0:
+            if rb_pct >= 0.45 and abs(day_chg) >= 1.05 and iv_est <= 34.0:
                 opt_t = "CE" if bull else "PE"
                 prem = est_option_prem(spot, atm, opt_t, iv_est)
                 t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
@@ -299,8 +305,7 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
                 d1 = max(1.0, round(abs(t1_s - spot) * 0.5, 1))
                 d2 = max(d1 + 1.5, round(abs(t2_s - spot) * 0.55, 1))
                 sl_d = max(1.0, round(abs(spot - f50) * 0.5, 1))
-
-                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime("%H:%M"), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Mode": "OPT BUY", "Side": f"BUY {int(atm) if atm.is_integer() else atm} {opt_t}", "Strike": atm, "OptType": opt_t, "Entry": prem, "OptT1": round(prem + d1, 1), "OptT2": round(prem + d2, 1), "OptSL": round(max(1.0, prem - sl_d), 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, f50, t1_s, t2_s, bull) if is_replay else ("FRESH" if age_min <= 25 else f"{age_min}m ago")}
+                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Mode": "OPT BUY", "Side": f"BUY {int(atm) if atm.is_integer() else atm} {opt_t}", "Strike": atm, "OptType": opt_t, "Entry": prem, "OptT1": round(prem + d1, 1), "OptT2": round(prem + d2, 1), "OptSL": round(max(1.0, prem - sl_d), 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, f50, t1_s, t2_s, bull) if is_replay else ("FRESH" if age_min <= 25 else f"{age_min}m ago")}
             elif not is_scalp:
                 opt_t = "PE" if bull else "CE"
                 strike = math.floor((rb_lo - rng1) / step) * step if bull else math.ceil((rb_hi + rng1) / step) * step
@@ -310,14 +315,11 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
                 d1 = max(1.0, round(abs(t1_s - spot) * 0.28, 1))
                 d2 = max(d1 + 1.0, round(abs(t2_s - spot) * 0.28, 1))
                 sl_d = max(1.5, round(abs(spot - (rb_lo if bull else rb_hi)) * 0.3, 1))
-
-                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime("%H:%M"), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Mode": "SAFE SELL", "Side": f"SELL {int(strike) if strike.is_integer() else strike} {opt_t}", "Strike": strike, "OptType": opt_t, "Entry": prem, "OptT1": round(max(1.5, prem - d1), 1), "OptT2": round(max(0.5, prem - d2), 1), "OptSL": round(prem + sl_d, 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_lo if bull else rb_hi, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, rb_lo if bull else rb_hi, t1_s, t2_s, bull) if is_replay else ("FRESH" if age_min <= 25 else f"{age_min}m ago")}
+                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Mode": "SAFE SELL", "Side": f"SELL {int(strike) if strike.is_integer() else strike} {opt_t}", "Strike": strike, "OptType": opt_t, "Entry": prem, "OptT1": round(max(1.5, prem - d1), 1), "OptT2": round(max(0.5, prem - d2), 1), "OptSL": round(prem + sl_d, 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_lo if bull else rb_hi, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, rb_lo if bull else rb_hi, t1_s, t2_s, bull) if is_replay else ("FRESH" if age_min <= 25 else f"{age_min}m ago")}
     rows = sorted(latest_rows.values(), key=lambda x: x["TS"], reverse=True)
     for r in rows[:8]:
         live_p = fetch_real_option_ltp(r["RawSym"], r["Strike"], r["OptType"]) if not is_replay else None
         if live_p:
-            diff = round(live_p - r["Entry"], 1)
-            r["Entry"] = live_p
             r["OptT1"] = round(max(0.5, r["OptT1"] + diff), 1)
             r["OptT2"] = round(max(0.5, r["OptT2"] + diff), 1)
             r["OptSL"] = round(max(0.5, r["OptSL"] + diff), 1)
@@ -327,9 +329,10 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
 
 
 @st.cache_data(ttl=25, show_spinner=False)
-def scan_indices_slim(replay_date: dt.date | None = None) -> list[dict]:
+def scan_indices_slim(replay_date: dt.date | None = None, use_vwap: bool = True) -> list[dict]:
     now_ist = dt.datetime.now(IST)
     is_replay = replay_date is not None and replay_date != now_ist.date()
+    t_fmt = "%Y-%m-%d %H:%M" if is_replay else "%H:%M"
     raw_all = yf.download([v["ticker"] for v in INDEX_UNIVERSE.values()], period="30d" if is_replay else "5d", interval="5m", group_by="ticker", threads=True, progress=False)
     out = []
     if raw_all is None or raw_all.empty:
@@ -348,42 +351,64 @@ def scan_indices_slim(replay_date: dt.date | None = None) -> list[dict]:
         df_30m["SMA5_30"] = df_30m["Close"].rolling(5, min_periods=1).mean()
         target_day = replay_date if is_replay else raw_ind.index[-1].date()
         day_df, day_30m = raw_ind[raw_ind.index.date == target_day], df_30m[df_30m.index.date == target_day]
-        if len(day_df) < 6 or day_30m.empty:
+        if len(day_df) < 4 or day_30m.empty:
             continue
         eval_df = day_df if is_replay else day_df.iloc[:-1]
-        day_open, curr, prev_b = float(day_df["Open"].iloc[0]), eval_df.iloc[-1], eval_df.iloc[-2]
-        spot, prev_c, vwap = float(curr["Close"]), float(prev_b["Close"]), float(curr["VWAP"])
-        ema5, st_dir = float(curr["EMA5"]), int(curr["ST_DIR"])
-        s200_h, s200_l, sma30 = float(curr["SMA200_H"]), float(curr["SMA200_L"]), float(day_30m["SMA5_30"].iloc[-1])
-        use_s2 = curr.name.time() >= dt.time(13, 0)
-        sess = "S2" if use_s2 else "S1"
-        rb_win = eval_df.between_time("12:50", "13:25") if use_s2 else eval_df.between_time("09:20", "09:50")
-        reds = rb_win[rb_win["Close"] < rb_win["Open"]]
-        if reds.empty:
-            continue
-        rb = reds.iloc[0]
-        rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
-        rng1 = round(max(rb_hi - rb_lo, 5.0), 2)
-        f50, step = round(rb_lo + rng1 * 0.50, 2), meta["step"]
-        atm = int(round(spot / step) * step)
-        body_ok = (abs(spot - float(curr["Open"])) / max(float(curr["High"]) - float(curr["Low"]), 0.01)) >= 0.55
-        bull = spot > rb_hi and prev_c > rb_hi and body_ok and spot > ema5 and st_dir == 1 and spot > s200_h and spot > sma30 and spot > vwap * 1.0008
-        bear = spot < rb_lo and prev_c < rb_lo and body_ok and spot < ema5 and st_dir == -1 and spot < s200_l and spot < sma30 and spot < vwap * 0.9992
-        t_str = curr.name.strftime("%H:%M")
-        if bull or bear:
-            opt_t = "CE" if bull else "PE"
-            prem = est_option_prem(spot, atm, opt_t, 15.0, 4.0)
-            t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
-            t2_s = round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2)
-            d1_i = round(abs(t1_s - spot) * 0.5, 1)
-            d2_i = round(abs(t2_s - spot) * 0.55, 1)
-            sl_i = round(max(5.0, prem - abs(spot - f50) * 0.5), 1)
-            out.append({"TS": curr.name, "Time": t_str, "AgeMin": 5, "Sess": sess, "Symbol": name, "RawSym": name, "Mode": "IDX BUY", "Side": f"BUY {atm} {opt_t}", "Entry": prem, "OptT1": round(prem + d1_i, 1), "OptT2": round(prem + d2_i, 1), "OptSL": sl_i, "Spot": round(spot, 2), "Chg%": round(((spot - day_open) / day_open) * 100.0, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": "ACTIVE", "Active": True})
+        day_open, last_b = float(day_df["Open"].iloc[0]), eval_df.iloc[-1]
+        last_spot, last_ema5, last_st = float(last_b["Close"]), float(last_b["EMA5"]), int(last_b["ST_DIR"])
+        last_s200_h, last_s200_l = float(last_b["SMA200_H"]), float(last_b["SMA200_L"])
+        last_sma30 = float(day_30m["SMA5_30"].iloc[-1])
+        triggered = None
+        for idx in range(3, len(eval_df)):
+            cb = eval_df.iloc[idx]
+            bt = cb.name.time()
+            if bt < dt.time(9, 25) or bt > dt.time(15, 5):
+                continue
+            use_s2 = bt >= dt.time(12, 50)
+            sess = "S2" if use_s2 else "S1"
+            rb_win = eval_df.iloc[:idx + 1].between_time("12:50", "13:25") if use_s2 else eval_df.iloc[:idx + 1].between_time("09:20", "09:50")
+            reds = rb_win[rb_win["Close"] < rb_win["Open"]]
+            if reds.empty or cb.name <= reds.iloc[0].name:
+                continue
+            rb = reds.iloc[0]
+            rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
+            rng1 = round(max(rb_hi - rb_lo, 5.0), 2)
+            f50, step = round(rb_lo + rng1 * 0.50, 2), meta["step"]
+            spot, ema5, st_dir, vwap = float(cb["Close"]), float(cb["EMA5"]), int(cb["ST_DIR"]), float(cb["VWAP"])
+            s200_h, s200_l = float(cb["SMA200_H"]), float(cb["SMA200_L"])
+            sub_30 = day_30m[day_30m.index <= cb.name]
+            sma30 = float(sub_30["SMA5_30"].iloc[-1]) if not sub_30.empty else spot
+            bull = spot > rb_hi and spot > ema5 and st_dir == 1 and spot > s200_h and spot > sma30 and ((spot > vwap) if use_vwap else True)
+            bear = spot < rb_lo and spot < ema5 and st_dir == -1 and spot < s200_l and spot < sma30 and ((spot < vwap) if use_vwap else True)
+            if not is_replay:
+                bull = bull and (last_spot > rb_hi and last_spot > last_ema5 and last_st == 1 and last_spot > last_s200_h and last_spot > last_sma30)
+                bear = bear and (last_spot < rb_lo and last_spot < last_ema5 and last_st == -1 and last_spot < last_s200_l and last_spot < last_sma30)
+            if bull or bear:
+                opt_t = "CE" if bull else "PE"
+                atm = int(round(spot / step) * step)
+                prem = est_option_prem(spot, atm, opt_t, 15.0, 4.0)
+                t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
+                t2_s = round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2)
+                d1_i = round(abs(t1_s - spot) * 0.5, 1)
+                d2_i = max(d1_i + 2.0, round(abs(t2_s - spot) * 0.55, 1))
+                sl_i = round(max(5.0, prem - abs(spot - f50) * 0.5), 1)
+                age_m = int((last_b.name - cb.name).total_seconds() // 60)
+                rest_df = day_df.iloc[idx + 1:] if is_replay else pd.DataFrame()
+                out_lbl = eval_replay_outcome(rest_df, f50, t1_s, t2_s, bull) if is_replay else ("FRESH" if age_m <= 25 else f"{age_m}m ago")
+                triggered = {"TS": cb.name, "Time": cb.name.strftime(t_fmt), "AgeMin": age_m, "Sess": sess, "Symbol": name, "RawSym": name, "Mode": "IDX BUY", "Side": f"BUY {atm} {opt_t}", "Entry": prem, "OptT1": round(prem + d1_i, 1), "OptT2": round(prem + d2_i, 1), "OptSL": sl_i, "Spot": round(last_spot, 2), "Chg%": round(((last_spot - day_open) / day_open) * 100.0, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": out_lbl, "Active": True}
+                break
+        if triggered:
+            out.append(triggered)
         else:
-            t1_w = round(rb_hi + rng1, 1) if spot >= f50 else round(rb_lo - rng1, 1)
-            out.append({"Symbol": name, "Spot": round(spot, 2), "Chg%": round(((spot - day_open) / day_open) * 100.0, 2), "Side": f"WAIT ({rb_lo}-{rb_hi})", "SpotT1": t1_w, "SpotSL": f50, "Time": t_str, "Active": False})
+            rb_w = eval_df.between_time("09:20", "09:50")
+            rds = rb_w[rb_w["Close"] < rb_w["Open"]]
+            rb_lo = round(float(rds.iloc[0]["Low"]), 1) if not rds.empty else round(last_spot - 20, 1)
+            rb_hi = round(float(rds.iloc[0]["High"]), 1) if not rds.empty else round(last_spot + 20, 1)
+            rng1 = max(rb_hi - rb_lo, 5.0)
+            f50 = round(rb_lo + rng1 * 0.5, 1)
+            t1_w = round(rb_hi + rng1, 1) if last_spot >= f50 else round(rb_lo - rng1, 1)
+            out.append({"Symbol": name, "Spot": round(last_spot, 2), "Chg%": round(((last_spot - day_open) / day_open) * 100.0, 2), "Side": f"WAIT ({rb_lo}-{rb_hi})", "SpotT1": t1_w, "SpotSL": f50, "Time": last_b.name.strftime(t_fmt), "Active": False})
     return out
-
 
 
 
@@ -440,9 +465,9 @@ def play_radar_voice(alerts: list[str]):
 
 
 
-h1, h2, h3, h4, h5 = st.columns([3.0, 0.85, 0.95, 1.05, 0.95])
+h1, h2, h3, h4, h5, h6 = st.columns([2.8, 0.85, 0.9, 1.0, 1.0, 0.95])
 with h1:
-    st.markdown(f"<div class='mk-header'><div><div class='mk-title'>⚡ MAHAKAAL · SHAKTI PRO v5 TERMINAL (92+10)</div><div class='mk-sub-tag'>Newest Triggers First · Intraday VWAP + 3/3 · 1×rng1 T1 & 2×rng1 T2</div></div><div style='font-size:11px;color:#34d399;font-weight:700;'>● {dt.datetime.now(IST).strftime('%H:%M:%S')} IST</div></div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='mk-header'><div><div class='mk-title'>⚡ MAHAKAAL · SHAKTI PRO v5 TERMINAL (92+14)</div><div class='mk-sub-tag'>1-Bar 3/3 Breakout · TradingView Live Gainers/Losers · Toggleable VWAP</div></div><div style='font-size:11px;color:#34d399;font-weight:700;'>● {dt.datetime.now(IST).strftime('%H:%M:%S')} IST</div></div>", unsafe_allow_html=True)
 with h2:
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     if st.button("🔄 Refresh", use_container_width=True):
@@ -453,8 +478,11 @@ with h3:
     auto_ref = st.toggle("⏱️ Auto 45s", value=True)
 with h4:
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-    low_margin_only = st.toggle("💰 Low Margin", value=False)
+    use_vwap = st.toggle("📊 VWAP Filter", value=True)
 with h5:
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    low_margin_only = st.toggle("💰 Low Margin", value=False)
+with h6:
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     mute_voice = st.toggle("🔇 Mute Voice", value=False, key="mute_voice")
     if mute_voice:
@@ -479,12 +507,9 @@ with d1:
 with d2:
     actual_entry = st.number_input("Entry Price (₹)", min_value=0.5, value=float(st.session_state.get("calc_entry", 10.0)), step=0.25)
 with d3:
-    t1_v = st.session_state.get("calc_t1")
-    t2_v = st.session_state.get("calc_t2")
-    sl_v = st.session_state.get("calc_sl")
+    t1_v, t2_v, sl_v = st.session_state.get("calc_t1"), st.session_state.get("calc_t2"), st.session_state.get("calc_sl")
     if t1_v and sl_v:
-        be_px = round((actual_entry + t1_v) / 2.0, 2)
-        t1_px, t2_px, sl_px = t1_v, t2_v, sl_v
+        be_px, t1_px, t2_px, sl_px = round((actual_entry + t1_v) / 2.0, 2), t1_v, t2_v, sl_v
         tag_c = st.session_state.get("calc_label", "Loaded Signal")
     else:
         tag_c = "Rupee Rule"
@@ -503,8 +528,8 @@ def render_terminal_radar():
     elif not replay_on and dt.time(15, 30) < now_ist.time() <= dt.time(23, 30):
         st.markdown("<div class='mk-sec-bar sec-blue'>🌙 NSE CLOSED (VOICE MUTED) · MCX LIVE SESSION ACTIVE UNTIL 23:30 IST</div>", unsafe_allow_html=True)
 
-    gl_10, top_g, top_l = fetch_top_gainers_losers_10()
-    all_syms = tuple(dict.fromkeys(custom_syms + NSE_UNIVERSE + gl_10))
+    gl_14, top_g, top_l = fetch_top_gainers_losers_10()
+    all_syms = tuple(dict.fromkeys(custom_syms + NSE_UNIVERSE + gl_14))
     active_dt = replay_dt if replay_on else None
     batch_map = fetch_nse_batch(all_syms, period="30d" if replay_on else "5d")
 
@@ -512,9 +537,9 @@ def render_terminal_radar():
         st.session_state["announced_signals"] = set()
     nse_spoken = []
 
-    idx_list = scan_indices_slim(replay_date=active_dt)
+    idx_list = scan_indices_slim(replay_date=active_dt, use_vwap=use_vwap)
     mcx_list = scan_mcx_slim()
-    nse_rows, movers_df = scan_nse_terminal(batch_map, replay_date=active_dt, low_margin_only=low_margin_only, top_g=top_g, top_l=top_l)
+    nse_rows, movers_df = scan_nse_terminal(batch_map, replay_date=active_dt, low_margin_only=low_margin_only, use_vwap=use_vwap, top_g=top_g, top_l=top_l)
 
     active_idx = [x for x in idx_list if x.get("Active")]
     all_table_rows = sorted(active_idx + nse_rows, key=lambda x: x["TS"], reverse=True)
@@ -545,7 +570,9 @@ def render_terminal_radar():
         for msg in nse_spoken:
             st.toast(f"🚨 {msg}", icon="🔥")
 
-    st.markdown(f"<div class='mk-sec-bar sec-green'>📊 LIVE RADAR TABLE · NEWEST TRIGGERS ON TOP ({len(all_table_rows)}/{len(all_syms)} SCANNED @ {now_ist.strftime('%H:%M:%S')} IST)</div>", unsafe_allow_html=True)
+    vw_lbl = "VWAP ON" if use_vwap else "VWAP OFF"
+    dt_badge = f" · REPLAY DATE: {replay_dt}" if replay_on else f" · LIVE {now_ist.strftime('%Y-%m-%d %H:%M:%S')} IST"
+    st.markdown(f"<div class='mk-sec-bar sec-green'>📊 RADAR TABLE ({vw_lbl} · {len(all_table_rows)}/{len(all_syms)} SCANNED{dt_badge})</div>", unsafe_allow_html=True)
     if all_table_rows:
         pick_opts = ["— Select Signal to Auto-Fill Calculator —"] + [f"{r['Time']} · {r['RawSym']} · {r['Side']} @ ₹{r['Entry']}" for r in all_table_rows]
         ld1, ld2 = st.columns([3.2, 1.0])
@@ -578,9 +605,8 @@ def render_terminal_radar():
                 "Chg%": st.column_config.NumberColumn("Chg%", format="%+.2f%%"),
             },
         )
-
     else:
-        st.caption(f"Waiting for VWAP + 3/3 breakout · Scanned {len(all_syms)} stocks at {now_ist.strftime('%H:%M:%S')} IST")
+        st.caption(f"Waiting for 3/3 breakout · Scanned {len(all_syms)} stocks{dt_badge}")
 
 
 
@@ -682,3 +708,9 @@ if st.button("💾 Append Date-Wise to Master Sheet", type="primary", use_contai
 
 if not hist_df.empty:
     st.dataframe(hist_df, use_container_width=True)
+
+           
+
+
+
+
