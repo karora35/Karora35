@@ -305,7 +305,8 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             if (not bull and not bear) or (sym in latest_rows):
                 continue
             step, atm = get_strike_step(spot), round(spot / get_strike_step(spot)) * get_strike_step(spot)
-            iv_est, f50 = max(18.0, min(42.0, rb_pct * 24.0)), round(rb_lo + rng1 * 0.50, 2)
+            iv_est, f50 = max(23.0, min(42.0, rb_pct * 32.0)), round(rb_lo + rng1 * 0.50, 2)
+
             rest_df = day_df.iloc[idx + 1:]
             age_min = int((last_bar.name - curr_bar.name).total_seconds() // 60)
             if rb_pct >= 0.45 and abs(day_chg) >= 1.05 and iv_est <= 34.0:
@@ -320,7 +321,8 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             elif not is_scalp:
                 opt_t = "PE" if bull else "CE"
                 strike = math.floor((rb_lo - rng1) / step) * step if bull else math.ceil((rb_hi + rng1) / step) * step
-                prem = max(1.0, est_option_prem(spot, strike, opt_t, iv_est, dte_days=4.5))
+                prem = max(1.0, est_option_prem(spot, strike, opt_t, iv_est, dte_days=6.0))
+
 
                 t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
                 t2_s = round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2)
