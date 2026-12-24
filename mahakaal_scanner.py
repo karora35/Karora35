@@ -586,7 +586,7 @@ def scan_indices_buy_only(replay_date: dt.date | None = None) -> list[dict]:
         day_df, day_30m = raw_ind[raw_ind.index.date == target_day], df_30m[df_30m.index.date == target_day]
         if len(day_df) < 5 or day_30m.empty:
             continue
-        day_open, curr = float(day_df["Open"].iloc[0]), day_df.iloc[-1]
+                day_open, curr = float(day_df["Open"].iloc[0]), day_df.iloc[-1]
         spot, ema5, st_val = float(curr["Close"]), float(curr["EMA5"]), float(curr["ST_VAL"])
         st_dir = int(curr["ST_DIR"])
         chg = ((spot - day_open) / day_open) * 100.0
@@ -597,22 +597,30 @@ def scan_indices_buy_only(replay_date: dt.date | None = None) -> list[dict]:
         reds = rb_win[rb_win["Close"] < rb_win["Open"]]
         if reds.empty:
             continue
-        rb_hi, rb_lo = round(float(reds.iloc[0]["High"]), 2), round(float(reds.iloc[0]["Low"]), 2)
+        rb = reds.iloc[0]
+        rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
         rng1 = round(max(rb_hi - rb_lo, 5.0), 2)
         f50 = round(rb_lo + rng1 * 0.50, 2)
         step = meta["step"]
         atm = int(round(spot / step) * step)
+        trig_t = ""
+        for ts_i, r_i in day_df[day_df.index > rb.name].iterrows():
+            c_i, e_i, d_i = float(r_i["Close"]), float(r_i["EMA5"]), int(r_i["ST_DIR"])
+            if (spot > rb_hi and c_i > rb_hi and c_i > e_i and d_i == 1) or (spot < rb_lo and c_i < rb_lo and c_i < e_i and d_i == -1):
+                trig_t = f" @{ts_i.strftime('%H:%M')}"
+                break
         if spot > rb_hi and spot > ema5 and st_dir == 1 and spot > sma30:
             prem = est_option_prem(spot, atm, "CE", 15.0, 4.0)
             t1_s, t2_s = round(rb_hi + rng1, 2), round(rb_hi + 2 * rng1, 2)
-            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} INDEX BUY CE", "Action": f"BUY {atm} CE @ ~₹{prem}", "T1": round(prem + (t1_s - spot) * 0.50, 1), "T2": round(prem + (t2_s - spot) * 0.55, 1), "SL": round(max(5.0, prem - (spot - f50) * 0.50), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "Active": True})
+            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} INDEX BUY CE{trig_t}", "Action": f"BUY {atm} CE @ ~₹{prem}", "T1": round(prem + (t1_s - spot) * 0.50, 1), "T2": round(prem + (t2_s - spot) * 0.55, 1), "SL": round(max(5.0, prem - (spot - f50) * 0.50), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "Active": True})
         elif spot < rb_lo and spot < ema5 and st_dir == -1 and spot < sma30:
             prem = est_option_prem(spot, atm, "PE", 15.0, 4.0)
             t1_s, t2_s = round(rb_lo - rng1, 2), round(rb_lo - 2 * rng1, 2)
-            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} INDEX BUY PE", "Action": f"BUY {atm} PE @ ~₹{prem}", "T1": round(prem + (spot - t1_s) * 0.50, 1), "T2": round(prem + (spot - t2_s) * 0.55, 1), "SL": round(max(5.0, prem - (f50 - spot) * 0.50), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "Active": True})
+            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} INDEX BUY PE{trig_t}", "Action": f"BUY {atm} PE @ ~₹{prem}", "T1": round(prem + (spot - t1_s) * 0.50, 1), "T2": round(prem + (spot - t2_s) * 0.55, 1), "SL": round(max(5.0, prem - (f50 - spot) * 0.50), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "Active": True})
         else:
             cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑" if st_dir == 1 else "↓", "Tag": f"{sess_tag} INSIDE RB (WAIT)", "Action": f"WAIT BREAKOUT ({rb_lo}–{rb_hi})", "T1": 0.0, "T2": 0.0, "SL": 0.0, "SpotT1": round(rb_hi + rng1, 2), "SpotT2": round(rb_lo - rng1, 2), "SpotSL": f50, "Active": False})
     return cards
+
 
 
 
@@ -679,18 +687,17 @@ def render_live_radar_section():
                 )
 
     buy_list, sell_list, movers_df = scan_nse_mtf(batch_map, replay_date=active_dt, low_margin_only=low_margin_only, top_g=top_g_set, top_l=top_l_set)
-    if "announced_signals" not in st.session_state:
-        st.session_state["announced_signals"] = set()
-    new_spoken = []
+    
     for item in (buy_list + sell_list):
         sig_id = f"{now_ist.date()}_{item['Symbol']}_{item['Tag']}"
         if sig_id not in st.session_state["announced_signals"]:
             st.session_state["announced_signals"].add(sig_id)
             if not replay_on:
                 new_spoken.append(f"{item['Symbol']} {item['Action']}")
-    if new_spoken and now_ist.time() <= dt.time(15, 30):
-        play_radar_voice(new_spoken)
-        st.toast(f"🚨 NSE SIGNAL: {new_spoken[0]}", icon="🔥")
+        if new_spoken and now_ist.time() <= dt.time(15, 30):
+        play_radar_voice(new_spoken[:6])
+        for sig_msg in new_spoken:
+            st.toast(f"🚨 {sig_msg}", icon="🔥")
 
 
 
