@@ -52,6 +52,8 @@ st.markdown("""
     .mk-tbl th { background: #0d141c; color: #94a3b8; text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e2d3a; font-size: 11px; text-transform: uppercase; }
     .mk-tbl td { padding: 7px 10px; border-bottom: 1px solid #131c24; color: #ffffff; white-space: nowrap; }
     .mk-tbl tr:hover { background: #0f1720; }
+    .stButton > button { background-color: #10b981 !important; color: #06090d !important; font-weight: 800 !important; border: none !important; }
+    .stButton > button:hover { background-color: #34d399 !important; color: #06090d !important; }
 
 </style>
 """, unsafe_allow_html=True)
@@ -291,14 +293,14 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             vol_ok = (vol_avg == 0) or (float(curr_bar["Volume"]) >= 1.4 * vol_avg)
             if rb_pct < 0.40 or abs(day_chg) < (1.75 if is_scalp else 0.65) or (is_scalp and not vol_ok):
                 continue
-            vw_b = (spot > vwap * 1.0005) if use_vwap else True
+                        vw_b = (spot > vwap * 1.0005) if use_vwap else True
             vw_s = (spot < vwap * 0.9995) if use_vwap else True
-            bull = (spot > rb_hi and spot > ema5 and st_dir == 1 and spot > s200_h and spot > sma30 and vw_b)
-            bear = (spot < rb_lo and spot < ema5 and st_dir == -1 and spot < s200_l and spot < sma30 and vw_s)
+            bull = bool(spot > rb_hi and spot > ema5 and st_dir == 1 and spot > s200_h and spot > sma30 and vw_b)
+            bear = bool(spot < rb_lo and spot < ema5 and st_dir == -1 and spot < s200_l and spot < sma30 and vw_s)
             if not is_replay:
-                bull = bull and (last_spot > rb_hi and last_spot > last_ema5 and last_st == 1 and last_spot > last_s200_h and last_spot > last_sma30 and ((last_spot > last_vwap) if use_vwap else True))
-                bear = bear and (last_spot < rb_lo and last_spot < last_ema5 and last_st == -1 and last_spot < last_s200_l and last_spot < last_sma30 and ((last_spot < last_vwap) if use_vwap else True))
-            if not (bull or bear) or sym in latest_rows:
+                bull = bull and bool(last_spot > rb_hi and last_spot > last_ema5 and last_st == 1 and last_spot > last_s200_h and last_spot > last_sma30)
+                bear = bear and bool(last_spot < rb_lo and last_spot < last_ema5 and last_st == -1 and last_spot < last_s200_l and last_spot < last_sma30)
+            if (not bull and not bear) or (sym in latest_rows):
                 continue
             step, atm = get_strike_step(spot), round(spot / get_strike_step(spot)) * get_strike_step(spot)
             iv_est, f50 = max(18.0, min(42.0, rb_pct * 24.0)), round(rb_lo + rng1 * 0.50, 2)
@@ -313,6 +315,8 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
                 d2 = max(d1 + 1.5, round(abs(t2_s - spot) * 0.55, 1))
                 sl_d = max(1.0, round(abs(spot - f50) * 0.5, 1))
                 latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Mode": "OPT BUY", "Side": f"BUY {int(atm) if atm.is_integer() else atm} {opt_t}", "Strike": atm, "OptType": opt_t, "Entry": prem, "OptT1": round(prem + d1, 1), "OptT2": round(prem + d2, 1), "OptSL": round(max(1.0, prem - sl_d), 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, f50, t1_s, t2_s, bull)}
+            elif not is_scalp:
+                opt_t = "PE" if bull else "CE"
                 strike = math.floor((rb_lo - rng1) / step) * step if bull else math.ceil((rb_hi + rng1) / step) * step
                 prem = max(7.0, est_option_prem(spot, strike, opt_t, iv_est))
                 t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
@@ -320,7 +324,8 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
                 d1 = max(1.0, round(abs(t1_s - spot) * 0.28, 1))
                 d2 = max(d1 + 1.0, round(abs(t2_s - spot) * 0.28, 1))
                 sl_d = max(1.5, round(abs(spot - (rb_lo if bull else rb_hi)) * 0.3, 1))
-                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Mode": "SAFE SELL", "Side": f"SELL {int(strike) if strike.is_integer() else strike} {opt_t}", "Strike": strike, "OptType": opt_t, "Entry": prem, "OptT1": round(max(1.5, prem - d1), 1), "OptT2": round(max(0.5, prem - d2), 1), "OptSL": round(prem + sl_d, 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_lo if bull else rb_hi, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, f50, t1_s, t2_s, bull)
+                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Mode": "SAFE SELL", "Side": f"SELL {int(strike) if strike.is_integer() else strike} {opt_t}", "Strike": strike, "OptType": opt_t, "Entry": prem, "OptT1": round(max(1.5, prem - d1), 1), "OptT2": round(max(0.5, prem - d2), 1), "OptSL": round(prem + sl_d, 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_lo if bull else rb_hi, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, rb_lo if bull else rb_hi, t1_s, t2_s, bull)}
+
 }
     rows = sorted(latest_rows.values(), key=lambda x: x["TS"], reverse=True)
     for r in rows[:8]:
