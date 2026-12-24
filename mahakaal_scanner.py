@@ -490,7 +490,8 @@ def scan_mcx_30m():
             red_bars = s1_win[s1_win["Close"] < s1_win["Open"]]
             active_sess = "S1-ASIA"
         if red_bars.empty:
-            continue
+            red_bars = today_df.iloc[:1]
+
         rb = red_bars.iloc[0]
         rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
         rng1 = round(max(rb_hi - rb_lo, 0.05), 2)
