@@ -694,9 +694,9 @@ def render_live_radar_section():
             st.session_state["announced_signals"].add(sig_id)
             if not replay_on:
                 new_spoken.append(f"{item['Symbol']} {item['Action']}")
-            if new_spoken and now_ist.time() <= dt.time(15, 30):
-        play_radar_voice(new_spoken[:6])
-        for sig_msg in new_spoken:
+        if new_spoken and now_ist.time() <= dt.time(15, 30):
+            play_radar_voice(new_spoken[:6])
+            for sig_msg in new_spoken:
             st.toast(f"🚨 {sig_msg}", icon="🔥")
 
 
