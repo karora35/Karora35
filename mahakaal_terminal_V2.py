@@ -200,8 +200,8 @@ def fetch_nse_batch(symbols: tuple, period: str = "5d") -> dict:
 def fetch_real_option_ltp(sym: str, strike: float, opt_type: str) -> float | None:
     hdrs = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
     slug = sym.lower().replace("&", "-")
-    base = "https://groww.in"
-    gw_url = f"{base}/indices/{slug}" if slug in ("nifty", "banknifty") else f"{base}/stocks/{slug}"
+    api_path = "/v1/api/option_chain_service/v1/option_chain"
+    gw_url = f"https://groww.in{api_path}/indices/{slug}" if slug in ("nifty", "banknifty") else f"https://groww.in{api_path}/derivatives/{slug}"
     try:
         r = requests.get(gw_url, headers=hdrs, timeout=4)
         if r.status_code == 200:
@@ -218,6 +218,7 @@ def fetch_real_option_ltp(sym: str, strike: float, opt_type: str) -> float | Non
     except Exception:
         pass
     return None
+
 
 
 def get_strike_step(spot: float) -> float:
