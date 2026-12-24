@@ -820,6 +820,39 @@ if not hist_df.empty:
     st.dataframe(hist_df, use_container_width=True)
 
 
+st.markdown("<div style='height:4px;'></div>", unsafe_allow_html=True)
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def fetch_all_live_fo_symbols() -> list[str]:
+    try:
+        arch = "https://nseindia.com"
+        r = requests.get(arch + "/content/fo/fo_mktlots.csv", headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
+        if r.status_code == 200:
+            syms = [ln.split(",")[1].strip().upper() for ln in r.text.splitlines() if len(ln.split(",")) >= 2 and ln.split(",")[1].strip().isalpha()]
+            return list(dict.fromkeys([s for s in syms if s not in ("SYMBOL", "UNDERLYING", "NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50")]))
+    except Exception:
+        pass
+    return []
+
+@st.cache_data(ttl=120, show_spinner=False)
+def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
+    pool = [s for s in fetch_all_live_fo_symbols() if s not in NSE_UNIVERSE]
+    if not pool:
+        return [], set(), set()
+    try:
+        raw = yf.download([f"{s}.NS" for s in pool], period="2d", interval="1d", group_by="ticker", threads=True, progress=False)
+        ranked, is_m = [], isinstance(raw.columns, pd.MultiIndex)
+        for s in pool:
+            sub = raw[f"{s}.NS"].dropna(subset=["Close"]) if is_m else raw.dropna(subset=["Close"])
+            if len(sub) >= 2:
+                pct = ((float(sub["Close"].iloc[-1]) - float(sub["Close"].iloc[-2])) / float(sub["Close"].iloc[-2])) * 100.0
+                if abs(pct) <= 25.0:
+                    ranked.append((s, pct))
+        ranked.sort(key=lambda x: x[1], reverse=True)
+        gainers, losers = [x[0] for x in ranked[:5]], [x[0] for x in ranked[-5:]]
+        return list(dict.fromkeys(gainers + losers)), set(gainers), set(losers)
+    except Exception:
+        return [], set(), set()
 
 
 
