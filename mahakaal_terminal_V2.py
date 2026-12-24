@@ -326,7 +326,6 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
                 sl_d = max(1.5, round(abs(spot - (rb_lo if bull else rb_hi)) * 0.3, 1))
                 latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Mode": "SAFE SELL", "Side": f"SELL {int(strike) if strike.is_integer() else strike} {opt_t}", "Strike": strike, "OptType": opt_t, "Entry": prem, "OptT1": round(max(1.5, prem - d1), 1), "OptT2": round(max(0.5, prem - d2), 1), "OptSL": round(prem + sl_d, 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_lo if bull else rb_hi, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, rb_lo if bull else rb_hi, t1_s, t2_s, bull)}
 
-}
     rows = sorted(latest_rows.values(), key=lambda x: x["TS"], reverse=True)
     for r in rows[:8]:
         live_p = fetch_real_option_ltp(r["RawSym"], r["Strike"], r["OptType"]) if not is_replay else None
