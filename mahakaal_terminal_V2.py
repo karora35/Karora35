@@ -264,7 +264,7 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             if sub_30.empty:
                 continue
             sma30 = float(sub_30["SMA5_30"].iloc[-1])
-            use_s2 = bar_time >= dt.time(13, 0)
+            use_s2 = bar_time >= dt.time(12, 50)
             sess = "S2" if use_s2 else "S1"
             rb_win = day_df.iloc[:idx + 1].between_time("12:50", "13:25") if use_s2 else day_df.iloc[:idx + 1].between_time("09:20", "09:50")
             red_bars = rb_win[rb_win["Close"] < rb_win["Open"]]
@@ -296,8 +296,10 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
                 prem = est_option_prem(spot, atm, opt_t, iv_est)
                 t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
                 t2_s = round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2)
-                d1, d2 = max(1.0, abs(t1_s - spot) * 0.5), max(2.0, abs(t2_s - spot) * 0.55)
-                sl_d = max(1.0, abs(spot - f50) * 0.5)
+                d1 = max(1.0, round(abs(t1_s - spot) * 0.5, 1))
+                d2 = max(d1 + 1.5, round(abs(t2_s - spot) * 0.55, 1))
+                sl_d = max(1.0, round(abs(spot - f50) * 0.5, 1))
+
                 latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime("%H:%M"), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Mode": "OPT BUY", "Side": f"BUY {int(atm) if atm.is_integer() else atm} {opt_t}", "Strike": atm, "OptType": opt_t, "Entry": prem, "OptT1": round(prem + d1, 1), "OptT2": round(prem + d2, 1), "OptSL": round(max(1.0, prem - sl_d), 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, f50, t1_s, t2_s, bull) if is_replay else ("FRESH" if age_min <= 25 else f"{age_min}m ago")}
             elif not is_scalp:
                 opt_t = "PE" if bull else "CE"
@@ -305,8 +307,10 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
                 prem = max(7.0, est_option_prem(spot, strike, opt_t, iv_est))
                 t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
                 t2_s = round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2)
-                d1, d2 = max(1.0, abs(t1_s - spot) * 0.28), max(1.5, abs(t2_s - spot) * 0.28)
-                sl_d = max(1.5, abs(spot - (rb_lo if bull else rb_hi)) * 0.3)
+                d1 = max(1.0, round(abs(t1_s - spot) * 0.28, 1))
+                d2 = max(d1 + 1.0, round(abs(t2_s - spot) * 0.28, 1))
+                sl_d = max(1.5, round(abs(spot - (rb_lo if bull else rb_hi)) * 0.3, 1))
+
                 latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime("%H:%M"), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Mode": "SAFE SELL", "Side": f"SELL {int(strike) if strike.is_integer() else strike} {opt_t}", "Strike": strike, "OptType": opt_t, "Entry": prem, "OptT1": round(max(1.5, prem - d1), 1), "OptT2": round(max(0.5, prem - d2), 1), "OptSL": round(prem + sl_d, 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_lo if bull else rb_hi, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, rb_lo if bull else rb_hi, t1_s, t2_s, bull) if is_replay else ("FRESH" if age_min <= 25 else f"{age_min}m ago")}
     rows = sorted(latest_rows.values(), key=lambda x: x["TS"], reverse=True)
     for r in rows[:8]:
@@ -372,8 +376,10 @@ def scan_indices_slim(replay_date: dt.date | None = None) -> list[dict]:
             t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
             t2_s = round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2)
             out.append({"TS": curr.name, "Time": t_str, "AgeMin": 5, "Sess": sess, "Symbol": name, "RawSym": name, "Mode": "IDX BUY", "Side": f"BUY {atm} {opt_t}", "Entry": prem, "OptT1": round(prem + abs(t1_s - spot) * 0.5, 1), "OptT2": round(prem + abs(t2_s - spot) * 0.55, 1), "OptSL": round(max(5.0, prem - abs(spot - f50) * 0.5), 1), "Spot": round(spot, 2), "Chg%": round(((spot - day_open) / day_open) * 100.0, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": "ACTIVE", "Active": True})
-        else:
-            out.append({"Symbol": name, "Spot": round(spot, 2), "Chg%": round(((spot - day_open) / day_open) * 100.0, 2), "Side": f"WAIT ({rb_lo}-{rb_hi})", "Time": t_str, "Active": False})
+            else:
+            t1_wait = round(rb_hi + rng1, 1) if spot >= f50 else round(rb_lo - rng1, 1)
+            out.append({"Symbol": name, "Spot": round(spot, 2), "Chg%": round(((spot - day_open) / day_open) * 100.0, 2), "Side": f"WAIT ({rb_lo}-{rb_hi})", "SpotT1": t1_wait, "SpotSL": f50, "Time": t_str, "Active": False})
+
     return out
 
 
@@ -555,7 +561,21 @@ def render_terminal_radar():
                 st.rerun()
 
         disp_cols = ["Time", "Outcome", "Sess", "Symbol", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
-        st.dataframe(pd.DataFrame(all_table_rows)[disp_cols], use_container_width=True, hide_index=True)
+                df_disp = pd.DataFrame(all_table_rows)[disp_cols]
+        st.dataframe(
+            df_disp,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Entry": st.column_config.NumberColumn("Entry ₹", format="₹%.1f"),
+                "OptT1": st.column_config.NumberColumn("Opt T1", format="₹%.1f"),
+                "OptT2": st.column_config.NumberColumn("Opt T2", format="₹%.1f"),
+                "OptSL": st.column_config.NumberColumn("Opt SL", format="₹%.1f"),
+                "Spot": st.column_config.NumberColumn("Live Spot", format="%.2f"),
+                "Chg%": st.column_config.NumberColumn("Chg%", format="%+.2f%%"),
+            },
+        )
+
     else:
         st.caption(f"Waiting for VWAP + 3/3 breakout · Scanned {len(all_syms)} stocks at {now_ist.strftime('%H:%M:%S')} IST")
 
