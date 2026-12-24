@@ -291,7 +291,9 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             is_scalp = bar_time >= dt.time(14, 30)
             vol_avg = float(day_df["Volume"].iloc[max(0, idx - 20):idx].mean()) if "Volume" in day_df.columns else 0.0
             vol_ok = (vol_avg == 0) or (float(curr_bar["Volume"]) >= 1.4 * vol_avg)
-            if rb_pct < 0.40 or abs(day_chg) < (1.75 if is_scalp else 0.65) or (is_scalp and not vol_ok):
+            if rb_pct < 0.40 or abs(day_chg) < (1.75 if is_scalp else 0.30) or (is_scalp and not vol_ok):
+                continue
+
                 continue
             vw_b = (spot > vwap * 1.0005) if use_vwap else True
             vw_s = (spot < vwap * 0.9995) if use_vwap else True
