@@ -111,7 +111,8 @@ def fetch_nse_ban_list() -> set:
 @st.cache_data(ttl=86400, show_spinner=False)
 def fetch_all_live_fo_symbols() -> list[str]:
     try:
-        r = requests.get("https://nseindia.com", headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
+        arch = "https://nseindia.com"
+        r = requests.get(arch + "/content/fo/fo_mktlots.csv", headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
         if r.status_code == 200:
             syms = []
             for ln in r.text.splitlines():
@@ -122,6 +123,7 @@ def fetch_all_live_fo_symbols() -> list[str]:
     except Exception:
         pass
     return []
+
 
 @st.cache_data(ttl=120, show_spinner=False)
 def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
