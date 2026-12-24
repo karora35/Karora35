@@ -606,7 +606,7 @@ def render_terminal_radar():
         df_disp["OptSL"] = df_disp["OptSL"].map(lambda v: f"₹{v:.1f}")
         df_disp["Chg%"] = df_disp["Chg%"].map(lambda v: f"{v:+.2f}%")
         st.markdown(f"<div class='mk-tbl-wrap'>{df_disp.to_html(classes='mk-tbl', index=False, escape=False)}</div>", unsafe_allow_html=True),
-            },
+            
         )
     else:
         st.caption(f"Waiting for 3/3 breakout · Scanned {len(all_syms)} stocks{dt_badge}")
