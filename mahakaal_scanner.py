@@ -11,7 +11,7 @@ from PIL import Image
 from streamlit_paste_button import paste_image_button
 from journal_engine import load_journal, parse_icici_any, save_to_journal
 
-st.set_page_config(page_title="MAHAKAAL | Red Bar Radar", layout="wide")
+st.set_page_config(page_title="MAHAKAAL | Shakti Pro Radar", layout="wide")
 
 st.markdown("""
 <style>
@@ -91,6 +91,11 @@ EST_LOT_SIZE = {
     "HAL": 150, "BEL": 2850, "BHEL": 2625, "BSE": 375, "CDSL": 475, "MCX": 200, "DIXON": 50,
     "PFC": 1300, "RECLTD": 1275, "TATAPOWER": 1350, "IOC": 4875, "GAIL": 2250, "FEDERALBNK": 5000,
 }
+INDEX_UNIVERSE = {
+    "NIFTY": {"ticker": "^NSEI", "step": 50.0, "lot": 75},
+    "BANKNIFTY": {"ticker": "^NSEBANK", "step": 100.0, "lot": 30},
+    "SENSEX": {"ticker": "^BSESN", "step": 100.0, "lot": 20},
+}
 MCX_COMMODITIES = {"CRUDEOIL": {"ticker": "CL=F"}, "NATURALGAS": {"ticker": "NG=F"}, "GOLD": {"ticker": "GC=F"}, "SILVER": {"ticker": "SI=F"}}
 
 @st.cache_data(ttl=1800)
@@ -108,7 +113,6 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
     hdrs = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
         "Accept": "application/json, text/plain, */*",
-        "Accept-Language": "en-US,en;q=0.9",
         "Referer": "https://nseindia.com",
     }
     try:
@@ -117,17 +121,13 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
         base = "https://nseindia.com"
         s.get(base, timeout=5)
         r = s.get(base + "/api/equity-stockIndices?index=SECURITIES%20IN%20F%26O", timeout=6)
-
-
         if r.status_code == 200:
             rows = []
             for x in r.json().get("data", []):
                 sym = str(x.get("symbol", "")).strip().upper()
                 pchg = x.get("pChange")
-                if sym and sym != "SECURITIES IN F&O" and pchg is not None:
-                    val = float(pchg)
-                    if abs(val) <= 25.0:
-                        rows.append((sym, val))
+                if sym and sym != "SECURITIES IN F&O" and pchg is not None and abs(float(pchg)) <= 25.0:
+                    rows.append((sym, float(pchg)))
             rows.sort(key=lambda x: x[1], reverse=True)
             gainers = [x[0] for x in rows if x[0] not in NSE_UNIVERSE][:5]
             losers = [x[0] for x in reversed(rows) if x[0] not in NSE_UNIVERSE][:5]
@@ -135,7 +135,6 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
     except Exception:
         pass
     return [], set(), set()
-
 
 
 
@@ -161,6 +160,16 @@ def compute_indicators(df: pd.DataFrame, st_period: int = 14, st_mult: float = 2
                 up_arr[i] = up_arr[i - 1]
         st_val[i] = lo_arr[i] if st_dir[i] == 1 else up_arr[i]
     df["EMA5"], df["ST_DIR"], df["ST_VAL"] = df["Close"].ewm(span=5, adjust=False).mean(), st_dir, st_val
+    df["SMA200_H"] = df["High"].rolling(80, min_periods=20).mean()
+    df["SMA200_L"] = df["Low"].rolling(80, min_periods=20).mean()
+    tp = (df["High"] + df["Low"] + df["Close"]) / 3.0
+    day_grp = df.index.date
+    vol = df["Volume"].fillna(0) if "Volume" in df.columns else pd.Series(0, index=df.index)
+    if vol.sum() > 0:
+        df["VWAP"] = (tp * vol).groupby(day_grp).cumsum() / vol.groupby(day_grp).cumsum().replace(0, np.nan)
+    else:
+        df["VWAP"] = tp.groupby(day_grp).expanding().mean().reset_index(level=0, drop=True)
+    df["VWAP"] = df["VWAP"].fillna(df["Close"])
     return df
 
 @st.cache_data(ttl=45, show_spinner=False)
@@ -188,8 +197,9 @@ def fetch_real_option_ltp(sym: str, strike: float, opt_type: str) -> float | Non
     try:
         s = requests.Session()
         s.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
-        s.get("https://nseindia.com", timeout=3)
-        r = s.get(f"https://nseindia.com{sym}", timeout=4)
+        base = "https://nseindia.com"
+        s.get(base, timeout=3)
+        r = s.get(f"{base}/api/option-chain-equities?symbol={sym}", timeout=4)
         if r.status_code == 200:
             for row in r.json().get("records", {}).get("data", []):
                 if float(row.get("strikePrice", -1)) == float(strike):
@@ -214,6 +224,7 @@ def est_option_prem(spot: float, strike: float, opt_type: str, iv_pct: float = 2
 def est_sell_margin_lakhs(sym: str, spot: float) -> float:
     lot = EST_LOT_SIZE.get(sym, max(100, int(round(550000 / max(spot, 50) / 25) * 25)))
     return round((spot * lot * 0.16) / 100000.0, 2)
+
 
 
 
@@ -284,7 +295,10 @@ def scan_nse_mtf(batch_map: dict, replay_date: dt.date | None = None, low_margin
         day_df, day_30m = raw_ind[raw_ind.index.date == target_day], df_30m[df_30m.index.date == target_day]
         if len(day_df) < 5 or day_30m.empty:
             continue
-        day_open, last_spot = float(day_df["Open"].iloc[0]), float(day_df["Close"].iloc[-1])
+        day_open, last_bar = float(day_df["Open"].iloc[0]), day_df.iloc[-1]
+        last_spot, last_ema5, last_st = float(last_bar["Close"]), float(last_bar["EMA5"]), int(last_bar["ST_DIR"])
+        last_s200_h, last_s200_l, last_vwap = float(last_bar["SMA200_H"]), float(last_bar["SMA200_L"]), float(last_bar["VWAP"])
+        last_sma30 = float(day_30m["SMA5_30"].iloc[-1])
         final_chg = ((last_spot - day_open) / day_open) * 100.0
         movers.append({"Symbol": sym, "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2)})
         if low_margin_only and est_sell_margin_lakhs(sym, last_spot) > 1.10:
@@ -296,10 +310,9 @@ def scan_nse_mtf(batch_map: dict, replay_date: dt.date | None = None, low_margin
             bar_time = curr_bar.name.time()
             if bar_time < dt.time(9, 35) or bar_time > dt.time(15, 5):
                 continue
-
-                continue
             spot, lo_b, hi_b = float(curr_bar["Close"]), float(curr_bar["Low"]), float(curr_bar["High"])
             ema5, st_dir, st_val = float(curr_bar["EMA5"]), int(curr_bar["ST_DIR"]), float(curr_bar["ST_VAL"])
+            s200_h, s200_l, vwap = float(curr_bar["SMA200_H"]), float(curr_bar["SMA200_L"]), float(curr_bar["VWAP"])
             if lo_b > ema5 or hi_b < ema5:
                 continue
             sub_30 = day_30m[day_30m.index <= curr_bar.name]
@@ -316,73 +329,47 @@ def scan_nse_mtf(batch_map: dict, replay_date: dt.date | None = None, low_margin
             rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
             rng1 = round(rb_hi - rb_lo, 2)
             rb_width_pct = (rng1 / rb_lo) * 100.0
-            if rb_width_pct < 0.45:
-                continue
-
-
-
-
-            step = get_strike_step(spot)
-            atm = round(spot / step) * step
-            iv_est = max(18.0, min(42.0, rb_width_pct * 24.0))
-            sig_time, prev_close = curr_bar.name.strftime("%H:%M"), float(day_df["Close"].iloc[idx - 1])
             day_chg = ((spot - day_open) / day_open) * 100.0
-            two_bar_up = spot > rb_hi and prev_close > rb_hi
-            two_bar_dn = spot < rb_lo and prev_close < rb_lo
-            f50 = round(rb_lo + rng1 * 0.50, 2)
-            rest_df = day_df.iloc[idx + 1:] if is_replay else pd.DataFrame()
-
-
             is_late_scalp = bar_time >= dt.time(14, 30)
             vol_avg = float(day_df["Volume"].iloc[max(0, idx - 20):idx].mean()) if "Volume" in day_df.columns else 0.0
-            vol_ok = (vol_avg == 0) or (float(curr_bar["Volume"]) >= 1.5 * vol_avg)
-            if is_late_scalp and (abs(day_chg) < 1.75 or not vol_ok):
+            vol_ok = (vol_avg == 0) or (float(curr_bar["Volume"]) >= 1.4 * vol_avg)
+            if rb_width_pct < 0.45 or abs(day_chg) < (1.75 if is_late_scalp else 0.65) or (is_late_scalp and not vol_ok):
                 continue
 
-            
-            matched = False
 
+
+                        bull_3of3 = (spot > rb_hi and float(day_df["Close"].iloc[idx - 1]) > rb_hi and spot > ema5 and st_dir == 1 and spot > s200_h and spot > sma30 and spot > vwap * 1.0015)
+            bear_3of3 = (spot < rb_lo and float(day_df["Close"].iloc[idx - 1]) < rb_lo and spot < ema5 and st_dir == -1 and spot < s200_l and spot < sma30 and spot < vwap * 0.9985)
+            if not is_replay:
+                bull_3of3 = bull_3of3 and (last_spot > rb_hi and last_spot > last_ema5 and last_st == 1 and last_spot > last_s200_h and last_spot > last_sma30 and last_spot > last_vwap * 1.0015)
+                bear_3of3 = bear_3of3 and (last_spot < rb_lo and last_spot < last_ema5 and last_st == -1 and last_spot < last_s200_l and last_spot < last_sma30 and last_spot < last_vwap * 0.9985)
+            if not (bull_3of3 or bear_3of3):
+                continue
+            step, atm = get_strike_step(spot), round(spot / get_strike_step(spot)) * get_strike_step(spot)
+            iv_est = max(18.0, min(42.0, rb_width_pct * 24.0))
+            sig_time, f50 = curr_bar.name.strftime("%H:%M"), round(rb_lo + rng1 * 0.50, 2)
+            rest_df = day_df.iloc[idx + 1:] if is_replay else pd.DataFrame()
             if rb_width_pct >= 0.50 and abs(day_chg) >= 1.15 and iv_est <= 32.0:
-                if two_bar_up and spot > ema5 and st_dir == 1 and spot > sma30:
+                if bull_3of3:
                     prem = est_option_prem(spot, atm, "CE", iv_est)
-                    t1_spot, t2_spot = round(rb_hi + rng1, 2), round(rb_hi + 2 * rng1, 2)
-                    d1_pts = max(1.0, round((t1_spot - spot) * 0.50, 1))
-                    d2_pts = max(d1_pts + 1.0, round((t2_spot - spot) * 0.55, 1))
-                    sl_pts = max(1.0, round((spot - f50) * 0.50, 1))
-                    buy_setups.append({"Symbol": sym, "Strike": atm, "OptType": "CE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} BUY CE @{sig_time}{gl_badge}", "Action": f"BUY {int(atm) if atm.is_integer() else atm} CE @ ~₹{prem}", "T1": round(prem + d1_pts, 1), "T2": round(prem + d2_pts, 1), "SL": round(max(1.0, prem - sl_pts), 1), "SpotT1": t1_spot, "SpotT2": t2_spot, "SpotSL": f50, "Outcome": eval_replay_outcome(rest_df, spot, f50, t1_spot, t2_spot, True) if is_replay else "", "Score": abs(final_chg) + rb_width_pct})
-                    matched = True
-                elif two_bar_dn and spot < ema5 and st_dir == -1 and spot < sma30:
+                    t1_s, t2_s = round(rb_hi + rng1, 2), round(rb_hi + 2 * rng1, 2)
+                    buy_setups.append({"Symbol": sym, "Strike": atm, "OptType": "CE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} 3/3 BUY CE @{sig_time}{gl_badge}", "Action": f"BUY {int(atm) if atm.is_integer() else atm} CE @ ~₹{prem}", "T1": round(prem + max(1.0, (t1_s - spot) * 0.5), 1), "T2": round(prem + max(2.0, (t2_s - spot) * 0.55), 1), "SL": round(max(1.0, prem - max(1.0, (spot - f50) * 0.5)), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "Outcome": eval_replay_outcome(rest_df, spot, f50, t1_s, t2_s, True) if is_replay else "", "Score": abs(final_chg) + rb_width_pct})
+                elif bear_3of3:
                     prem = est_option_prem(spot, atm, "PE", iv_est)
-                    t1_spot, t2_spot = round(rb_lo - rng1, 2), round(rb_lo - 2 * rng1, 2)
-                    d1_pts = max(1.0, round((spot - t1_spot) * 0.50, 1))
-                    d2_pts = max(d1_pts + 1.0, round((spot - t2_spot) * 0.55, 1))
-                    sl_pts = max(1.0, round((f50 - spot) * 0.50, 1))
-                    buy_setups.append({"Symbol": sym, "Strike": atm, "OptType": "PE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} BUY PE @{sig_time}{gl_badge}", "Action": f"BUY {int(atm) if atm.is_integer() else atm} PE @ ~₹{prem}", "T1": round(prem + d1_pts, 1), "T2": round(prem + d2_pts, 1), "SL": round(max(1.0, prem - sl_pts), 1), "SpotT1": t1_spot, "SpotT2": t2_spot, "SpotSL": f50, "Outcome": eval_replay_outcome(rest_df, spot, f50, t1_spot, t2_spot, False) if is_replay else "", "Score": abs(final_chg) + rb_width_pct})
-                    matched = True
-
-            if not matched and not is_late_scalp:
-                    if two_bar_up and spot > ema5 and st_dir == 1 and spot > sma30:
-                        strike = math.floor((rb_lo - rng1) / step) * step
-                        prem = max(7.0, est_option_prem(spot, strike, "PE", iv_est))
-                        t1_spot, t2_spot = round(rb_hi + rng1, 2), round(rb_hi + 2 * rng1, 2)
-                        d1_pts = max(1.0, round((t1_spot - spot) * 0.28, 1))
-                        d2_pts = max(d1_pts + 0.5, round((t2_spot - spot) * 0.28, 1))
-                        sl_pts = max(1.5, round((spot - rb_lo) * 0.30, 1))
-                        sell_setups.append({"Symbol": sym, "Strike": strike, "OptType": "PE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} SAFE SELL PE @{sig_time}{gl_badge}", "Action": f"SELL {int(strike) if strike.is_integer() else strike} PE @ ~₹{prem}", "T1": round(max(1.5, prem - d1_pts), 1), "T2": round(max(0.5, prem - d2_pts), 1), "SL": round(prem + sl_pts, 1), "SpotT1": t1_spot, "SpotT2": t2_spot, "SpotSL": rb_lo, "Outcome": eval_replay_outcome(rest_df, spot, rb_lo, t1_spot, t2_spot, True) if is_replay else "", "Score": rb_width_pct})
-                        matched = True
-                    elif two_bar_dn and spot < ema5 and st_dir == -1 and spot < sma30:
-                        strike = math.ceil((rb_hi + rng1) / step) * step
-                        prem = max(7.0, est_option_prem(spot, strike, "CE", iv_est))
-                        t1_spot, t2_spot = round(rb_lo - rng1, 2), round(rb_lo - 2 * rng1, 2)
-                        d1_pts = max(1.0, round((spot - t1_spot) * 0.28, 1))
-                        d2_pts = max(d1_pts + 0.5, round((spot - t2_spot) * 0.28, 1))
-                        sl_pts = max(1.5, round((rb_hi - spot) * 0.30, 1))
-                        sell_setups.append({"Symbol": sym, "Strike": strike, "OptType": "CE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} SAFE SELL CE @{sig_time}{gl_badge}", "Action": f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}", "T1": round(max(1.5, prem - d1_pts), 1), "T2": round(max(0.5, prem - d2_pts), 1), "SL": round(prem + sl_pts, 1), "SpotT1": t1_spot, "SpotT2": t2_spot, "SpotSL": rb_hi, "Outcome": eval_replay_outcome(rest_df, spot, rb_hi, t1_spot, t2_spot, False) if is_replay else "", "Score": rb_width_pct})
-                        matched = True
-
-                
-            if matched:
-                break
+                    t1_s, t2_s = round(rb_lo - rng1, 2), round(rb_lo - 2 * rng1, 2)
+                    buy_setups.append({"Symbol": sym, "Strike": atm, "OptType": "PE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} 3/3 BUY PE @{sig_time}{gl_badge}", "Action": f"BUY {int(atm) if atm.is_integer() else atm} PE @ ~₹{prem}", "T1": round(prem + max(1.0, (spot - t1_s) * 0.5), 1), "T2": round(prem + max(2.0, (spot - t2_s) * 0.55), 1), "SL": round(max(1.0, prem - max(1.0, (f50 - spot) * 0.5)), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "Outcome": eval_replay_outcome(rest_df, spot, f50, t1_s, t2_s, False) if is_replay else "", "Score": abs(final_chg) + rb_width_pct})
+            elif not is_late_scalp:
+                if bull_3of3:
+                    strike = math.floor((rb_lo - rng1) / step) * step
+                    prem = max(7.0, est_option_prem(spot, strike, "PE", iv_est))
+                    t1_s, t2_s = round(rb_hi + rng1, 2), round(rb_hi + 2 * rng1, 2)
+                    sell_setups.append({"Symbol": sym, "Strike": strike, "OptType": "PE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} 3/3 SELL PE @{sig_time}{gl_badge}", "Action": f"SELL {int(strike) if strike.is_integer() else strike} PE @ ~₹{prem}", "T1": round(max(1.5, prem - max(1.0, (t1_s - spot) * 0.28)), 1), "T2": round(max(0.5, prem - max(1.5, (t2_s - spot) * 0.28)), 1), "SL": round(prem + max(1.5, (spot - rb_lo) * 0.3), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_lo, "Outcome": eval_replay_outcome(rest_df, spot, rb_lo, t1_s, t2_s, True) if is_replay else "", "Score": abs(final_chg) + rb_width_pct})
+                elif bear_3of3:
+                    strike = math.ceil((rb_hi + rng1) / step) * step
+                    prem = max(7.0, est_option_prem(spot, strike, "CE", iv_est))
+                    t1_s, t2_s = round(rb_lo - rng1, 2), round(rb_lo - 2 * rng1, 2)
+                    sell_setups.append({"Symbol": sym, "Strike": strike, "OptType": "CE", "Spot": round(spot, 2), "Chg": day_chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} 3/3 SELL CE @{sig_time}{gl_badge}", "Action": f"SELL {int(strike) if strike.is_integer() else strike} CE @ ~₹{prem}", "T1": round(max(1.5, prem - max(1.0, (spot - t1_s) * 0.28)), 1), "T2": round(max(0.5, prem - max(1.5, (spot - t2_s) * 0.28)), 1), "SL": round(prem + max(1.5, (rb_hi - spot) * 0.3), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_hi, "Outcome": eval_replay_outcome(rest_df, spot, rb_hi, t1_s, t2_s, False) if is_replay else "", "Score": abs(final_chg) + rb_width_pct})
+            break
 
     buy_setups.sort(key=lambda x: x["Score"], reverse=True)
     sell_setups.sort(key=lambda x: x["Score"], reverse=True)
@@ -393,6 +380,68 @@ def scan_nse_mtf(batch_map: dict, replay_date: dt.date | None = None, low_margin
             item["Action"] = f"{item['Action'].split('@')[0]}@ ₹{live_opt} (LIVE)"
             item["T1"], item["T2"], item["SL"] = round(max(0.5, item["T1"] + diff), 1), round(max(0.5, item["T2"] + diff), 1), round(max(0.5, item["SL"] + diff), 1)
     return buy_setups[:5], sell_setups[:5], pd.DataFrame(movers)
+@st.cache_data(ttl=45, show_spinner=False)
+def scan_indices_buy_only(replay_date: dt.date | None = None) -> list[dict]:
+    now_ist = dt.datetime.now(IST)
+    is_replay = replay_date is not None and replay_date != now_ist.date()
+    yf_syms = [v["ticker"] for v in INDEX_UNIVERSE.values()]
+    raw_all = yf.download(yf_syms, period="30d" if is_replay else "5d", interval="5m", group_by="ticker", threads=True, progress=False)
+    cards = []
+    if raw_all is None or raw_all.empty:
+        return cards
+    is_multi = isinstance(raw_all.columns, pd.MultiIndex)
+    for name, meta in INDEX_UNIVERSE.items():
+        tk = meta["ticker"]
+        try:
+            raw = raw_all[tk].dropna(subset=["Open", "High", "Low", "Close"]).copy() if is_multi else raw_all.dropna().copy()
+        except Exception:
+            continue
+        if raw.empty:
+            continue
+        raw.index = raw.index.tz_localize("UTC").tz_convert(IST) if raw.index.tz is None else raw.index.tz_convert(IST)
+        raw_ind = compute_indicators(raw, 14, 2.2)
+        df_30m = raw_ind.resample("30min", offset="15min").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last"}).dropna()
+        df_30m["SMA5_30"] = df_30m["Close"].rolling(5, min_periods=1).mean()
+        target_day = replay_date if is_replay else raw_ind.index[-1].date()
+        day_df, day_30m = raw_ind[raw_ind.index.date == target_day], df_30m[df_30m.index.date == target_day]
+        if len(day_df) < 6 or day_30m.empty:
+            continue
+        eval_df = day_df if is_replay else day_df.iloc[:-1]
+        day_open, curr, prev_b = float(day_df["Open"].iloc[0]), eval_df.iloc[-1], eval_df.iloc[-2]
+        spot, prev_c, vwap = float(curr["Close"]), float(prev_b["Close"]), float(curr["VWAP"])
+        ema5, st_val, st_dir = float(curr["EMA5"]), float(curr["ST_VAL"]), int(curr["ST_DIR"])
+        s200_h, s200_l, sma30 = float(curr["SMA200_H"]), float(curr["SMA200_L"]), float(day_30m["SMA5_30"].iloc[-1])
+        chg = ((spot - day_open) / day_open) * 100.0
+        use_s2 = curr.name.time() >= dt.time(13, 0)
+        sess_tag = "S2" if use_s2 else "S1"
+        rb_win = eval_df.between_time("12:50", "13:25") if use_s2 else eval_df.between_time("09:20", "09:50")
+        reds = rb_win[rb_win["Close"] < rb_win["Open"]]
+        if reds.empty:
+            continue
+        rb = reds.iloc[0]
+        rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
+        rng1 = round(max(rb_hi - rb_lo, 5.0), 2)
+        f50 = round(rb_lo + rng1 * 0.50, 2)
+        step = meta["step"]
+        atm = int(round(spot / step) * step)
+        body_ok = (abs(spot - float(curr["Open"])) / max(float(curr["High"]) - float(curr["Low"]), 0.01)) >= 0.55
+        bull_ok = (spot > rb_hi and prev_c > rb_hi and body_ok and spot > ema5 and st_dir == 1 and spot > s200_h and spot > sma30 and spot > vwap * 1.0008)
+        bear_ok = (spot < rb_lo and prev_c < rb_lo and body_ok and spot < ema5 and st_dir == -1 and spot < s200_l and spot < sma30 and spot < vwap * 0.9992)
+        trig_t = f" @{curr.name.strftime('%H:%M')}"
+        if bull_ok:
+            prem = est_option_prem(spot, atm, "CE", 15.0, 4.0)
+            t1_s, t2_s = round(rb_hi + rng1, 2), round(rb_hi + 2 * rng1, 2)
+            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} 3/3+VWAP CE{trig_t}", "Action": f"BUY {atm} CE @ ~₹{prem}", "T1": round(prem + (t1_s - spot) * 0.50, 1), "T2": round(prem + (t2_s - spot) * 0.55, 1), "SL": round(max(5.0, prem - (spot - f50) * 0.50), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "Active": True})
+        elif bear_ok:
+            prem = est_option_prem(spot, atm, "PE", 15.0, 4.0)
+            t1_s, t2_s = round(rb_lo - rng1, 2), round(rb_lo - 2 * rng1, 2)
+            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} 3/3+VWAP PE{trig_t}", "Action": f"BUY {atm} PE @ ~₹{prem}", "T1": round(prem + (spot - t1_s) * 0.50, 1), "T2": round(prem + (spot - t2_s) * 0.55, 1), "SL": round(max(5.0, prem - (f50 - spot) * 0.50), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "Active": True})
+        else:
+            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑" if st_dir == 1 else "↓", "Tag": f"{sess_tag} WAIT (VWAP {round(vwap, 1)})", "Action": f"WAIT VWAP+3/3 ({rb_lo}–{rb_hi})", "T1": 0.0, "T2": 0.0, "SL": 0.0, "SpotT1": round(rb_hi + rng1, 2), "SpotT2": round(rb_lo - rng1, 2), "SpotSL": f50, "Active": False})
+    return cards
+
+
+
 
 @st.cache_data(ttl=60, show_spinner=False)
 def scan_mcx_30m():
@@ -404,7 +453,6 @@ def scan_mcx_30m():
         sess_tag, win_start, win_end = "S2-EU", "14:00", "16:30"
     else:
         sess_tag, win_start, win_end = "S1-ASIA", "09:30", "12:30"
-
     for name, info in MCX_COMMODITIES.items():
         raw = yf.download(info["ticker"], period="5d", interval="30m", progress=False)
         if raw.empty:
@@ -426,9 +474,8 @@ def scan_mcx_30m():
         rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
         rng1 = round(max(rb_hi - rb_lo, 0.05), 2)
         f50 = round(rb_lo + rng1 * 0.50, 2)
-        after_rb = today_df[today_df.index > rb.name]
         trig_time, bull, bear = "", False, False
-        for ts_b, r_b in after_rb.iterrows():
+        for ts_b, r_b in today_df[today_df.index > rb.name].iterrows():
             c_b, e_b, d_b = float(r_b["Close"]), float(r_b["EMA5"]), int(r_b["ST_DIR"])
             if c_b > rb_hi and c_b > e_b and d_b == 1:
                 bull, trig_time = True, f" @{ts_b.strftime('%H:%M')}"
@@ -439,26 +486,36 @@ def scan_mcx_30m():
         curr = today_df.iloc[-1]
         spot, ema5 = float(curr["Close"]), float(curr["EMA5"])
         direction = f"{sess_tag} BEARISH (BUY PE){trig_time}" if bear else (f"{sess_tag} BULLISH (BUY CE){trig_time}" if bull else f"{sess_tag} INSIDE 30m RB")
-        mcx_cards.append({
-            "Name": name, "Spot": round(spot, 2), "RB_Lo": rb_lo, "RB_Hi": rb_hi,
-            "EMA5": round(ema5, 2), "ST": round(float(curr["ST_VAL"]), 2),
-            "ST_Dir": "↑" if curr["ST_DIR"] == 1 else "↓", "Signal": direction,
-            "T1": round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2),
-            "T2": round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2),
-            "PinSL": f50, "Active": bull or bear,
-        })
-
+        mcx_cards.append({"Name": name, "Spot": round(spot, 2), "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": round(ema5, 2), "ST": round(float(curr["ST_VAL"]), 2), "ST_Dir": "↑" if curr["ST_DIR"] == 1 else "↓", "Signal": direction, "T1": round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2), "T2": round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2), "PinSL": f50, "Active": bull or bear})
     return mcx_cards
 
-
 def play_radar_voice(alerts: list[str]):
-    if not alerts:
+    if not alerts or st.session_state.get("mute_voice", False):
         return
-    msg = "; ".join(alerts[:3]).replace("'", "")
-    components.html(f"""<script>(function(){{try{{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=880;g.gain.value=0.18;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+0.22);if('speechSynthesis'in window){{window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance("Mahakaal Radar Alert: {msg}");u.rate=1.05;window.speechSynthesis.speak(u);}}}}catch(e){{}}}})();</script>""", height=0)
-
-
-
+    clean_items = [a.replace("'", "").replace('"', "") for a in alerts[:6]]
+    spoken_line = ". Next: ".join(clean_items)
+    components.html(f"""
+    <script>
+    (function() {{
+        try {{
+            const synth = window.parent.speechSynthesis || window.speechSynthesis;
+            if (synth) {{ synth.cancel(); }}
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator(), g = ctx.createGain();
+            osc.type = 'triangle'; osc.frequency.value = 880; g.gain.value = 0.16;
+            osc.connect(g); g.connect(ctx.destination);
+            osc.start(); osc.stop(ctx.currentTime + 0.18);
+            setTimeout(function() {{
+                if (synth) {{
+                    const u = new SpeechSynthesisUtterance("Mahakaal Alert. {spoken_line}");
+                    u.rate = 0.96; u.pitch = 1.0;
+                    synth.speak(u);
+                }}
+            }}, 260);
+        }} catch(e) {{}}
+    }})();
+    </script>
+    """, height=0)
 
 def render_radar_card(item: dict, lane_cls: str, pill_cls: str) -> str:
     chg_cls = "p-green" if item["Chg"] >= 0 else "p-red"
@@ -479,11 +536,14 @@ def render_radar_card(item: dict, lane_cls: str, pill_cls: str) -> str:
         f"<div class='mk-meta'>Spot T1: {item['SpotT1']} · T2: {item['SpotT2']} · SL: {item['SpotSL']}</div></div>"
     )
 
-hdr1, hdr2, hdr3, hdr4 = st.columns([3.4, 0.9, 1.0, 1.2])
+
+
+
+hdr1, hdr2, hdr3, hdr4, hdr5 = st.columns([3.0, 0.85, 0.95, 1.05, 1.05])
 with hdr1:
     st.markdown(
-        "<div class='mk-header' style='margin-bottom:0;'><div><div class='mk-title'>⚡ MAHAKAAL · SHAKTI PRO v5 RADAR (91+10)</div>"
-        "<div class='mk-sub-tag'>1×rng1 T1 & 2×rng1 T2 Levels · Skip 1st Candle (09:20 / 12:50) · 5 EMA Magnet Guard</div></div>"
+        "<div class='mk-header' style='margin-bottom:0;'><div><div class='mk-title'>⚡ MAHAKAAL · SHAKTI PRO v5 + VWAP RADAR (92+10)</div>"
+        "<div class='mk-sub-tag'>3/3 Alignment + Intraday VWAP Clearance · 1×rng1 T1 & 2×rng1 T2 · MCX 3-Session</div></div>"
         f"<div style='text-align:right;font-size:11px;color:#34d399;font-weight:700;'>● {dt.datetime.now(IST).strftime('%H:%M:%S')} IST</div></div>",
         unsafe_allow_html=True,
     )
@@ -498,6 +558,11 @@ with hdr3:
 with hdr4:
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     low_margin_only = st.toggle("💰 Low Margin", value=False)
+with hdr5:
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    mute_voice = st.toggle("🔇 Mute Voice", value=False, key="mute_voice")
+    if mute_voice:
+        components.html("<script>try{window.speechSynthesis.cancel();window.parent.speechSynthesis.cancel();}catch(e){}</script>", height=0)
 
 SEARCH_OPTIONS = sorted(list(dict.fromkeys([f"{sym} · {name.title()}" for name, sym in NAME_TO_TICKER.items()] + [f"{sym} · NSE F&O" for sym in NSE_UNIVERSE if sym not in NAME_TO_TICKER.values()])))
 top1, top2, top3, top4 = st.columns([1.0, 1.1, 2.2, 1.0])
@@ -534,10 +599,10 @@ with calc3:
             rb_sl_pts = min(pts_sl, max(1.0, round(abs(q_info["Spot"] - rb_edge) * delta, 2)))
             lbl_src = f"{sel_sym} 1×rng1"
     if calc_side == "Option Buy":
-        be_px, t1_px, t2_px = round(actual_entry + min(pts_be, t1_pts * 0.6), 2), round(actual_entry + t1_pts, 2), round(actual_entry + t2_pts, 2)
+        be_px, t1_px, t2_px = round(actual_entry + min(pts_be, t1_pts * 0.4), 2), round(actual_entry + t1_pts, 2), round(actual_entry + t2_pts, 2)
         sl_px = round(max(0.05, actual_entry - rb_sl_pts), 2)
     else:
-        be_px, t1_px, t2_px = round(max(0.05, actual_entry - min(pts_be, t1_pts * 0.6)), 2), round(max(0.05, actual_entry - t1_pts), 2), round(max(0.05, actual_entry - t2_pts), 2)
+        be_px, t1_px, t2_px = round(max(0.05, actual_entry - min(pts_be, t1_pts * 0.4)), 2), round(max(0.05, actual_entry - t1_pts), 2), round(max(0.05, actual_entry - t2_pts), 2)
         sl_px = round(actual_entry + rb_sl_pts, 2)
     risk_rs = round(abs(actual_entry - sl_px) * lot_sz, 0)
     st.markdown(
@@ -553,124 +618,39 @@ with calc3:
 
 
 
-
-INDEX_UNIVERSE = {
-    "NIFTY": {"ticker": "^NSEI", "step": 50.0, "lot": 75},
-    "BANKNIFTY": {"ticker": "^NSEBANK", "step": 100.0, "lot": 30},
-    "SENSEX": {"ticker": "^BSESN", "step": 100.0, "lot": 20},
-}
-
-@st.cache_data(ttl=45, show_spinner=False)
-def scan_indices_buy_only(replay_date: dt.date | None = None) -> list[dict]:
-    now_ist = dt.datetime.now(IST)
-    is_replay = replay_date is not None and replay_date != now_ist.date()
-    yf_syms = [v["ticker"] for v in INDEX_UNIVERSE.values()]
-    raw_all = yf.download(yf_syms, period="30d" if is_replay else "5d", interval="5m", group_by="ticker", threads=True, progress=False)
-    cards = []
-    if raw_all is None or raw_all.empty:
-        return cards
-    is_multi = isinstance(raw_all.columns, pd.MultiIndex)
-    for name, meta in INDEX_UNIVERSE.items():
-        tk = meta["ticker"]
-        try:
-            raw = raw_all[tk].dropna(subset=["Open", "High", "Low", "Close"]).copy() if is_multi else raw_all.dropna().copy()
-        except Exception:
-            continue
-        if raw.empty:
-            continue
-        raw.index = raw.index.tz_localize("UTC").tz_convert(IST) if raw.index.tz is None else raw.index.tz_convert(IST)
-        raw_ind = compute_indicators(raw, 14, 2.2)
-        df_30m = raw_ind.resample("30min", offset="15min").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last"}).dropna()
-        df_30m["SMA5_30"] = df_30m["Close"].rolling(5, min_periods=1).mean()
-        target_day = replay_date if is_replay else raw_ind.index[-1].date()
-        day_df, day_30m = raw_ind[raw_ind.index.date == target_day], df_30m[df_30m.index.date == target_day]
-        if len(day_df) < 5 or day_30m.empty:
-            continue
-        day_open, curr = float(day_df["Open"].iloc[0]), day_df.iloc[-1]
-        spot, ema5, st_val = float(curr["Close"]), float(curr["EMA5"]), float(curr["ST_VAL"])
-
-        st_dir = int(curr["ST_DIR"])
-        chg = ((spot - day_open) / day_open) * 100.0
-        sma30 = float(day_30m["SMA5_30"].iloc[-1])
-        use_s2 = curr.name.time() >= dt.time(13, 0)
-        sess_tag = "S2" if use_s2 else "S1"
-        rb_win = day_df.between_time("12:50", "13:25") if use_s2 else day_df.between_time("09:20", "09:50")
-        reds = rb_win[rb_win["Close"] < rb_win["Open"]]
-        if reds.empty:
-            continue
-        rb = reds.iloc[0]
-        rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
-        rng1 = round(max(rb_hi - rb_lo, 5.0), 2)
-        f50 = round(rb_lo + rng1 * 0.50, 2)
-        step = meta["step"]
-        atm = int(round(spot / step) * step)
-        trig_t = ""
-        for ts_i, r_i in day_df[day_df.index > rb.name].iterrows():
-            c_i, e_i, d_i = float(r_i["Close"]), float(r_i["EMA5"]), int(r_i["ST_DIR"])
-            if (spot > rb_hi and c_i > rb_hi and c_i > e_i and d_i == 1) or (spot < rb_lo and c_i < rb_lo and c_i < e_i and d_i == -1):
-                trig_t = f" @{ts_i.strftime('%H:%M')}"
-                break
-        if spot > rb_hi and spot > ema5 and st_dir == 1 and spot > sma30:
-            prem = est_option_prem(spot, atm, "CE", 15.0, 4.0)
-            t1_s, t2_s = round(rb_hi + rng1, 2), round(rb_hi + 2 * rng1, 2)
-            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑", "Tag": f"{sess_tag} INDEX BUY CE{trig_t}", "Action": f"BUY {atm} CE @ ~₹{prem}", "T1": round(prem + (t1_s - spot) * 0.50, 1), "T2": round(prem + (t2_s - spot) * 0.55, 1), "SL": round(max(5.0, prem - (spot - f50) * 0.50), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "Active": True})
-        elif spot < rb_lo and spot < ema5 and st_dir == -1 and spot < sma30:
-            prem = est_option_prem(spot, atm, "PE", 15.0, 4.0)
-            t1_s, t2_s = round(rb_lo - rng1, 2), round(rb_lo - 2 * rng1, 2)
-            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↓", "Tag": f"{sess_tag} INDEX BUY PE{trig_t}", "Action": f"BUY {atm} PE @ ~₹{prem}", "T1": round(prem + (spot - t1_s) * 0.50, 1), "T2": round(prem + (spot - t2_s) * 0.55, 1), "SL": round(max(5.0, prem - (f50 - spot) * 0.50), 1), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "Active": True})
-        else:
-            cards.append({"Symbol": name, "Spot": round(spot, 2), "Chg": chg, "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": ema5, "ST": st_val, "ST_Dir": "↑" if st_dir == 1 else "↓", "Tag": f"{sess_tag} INSIDE RB (WAIT)", "Action": f"WAIT BREAKOUT ({rb_lo}–{rb_hi})", "T1": 0.0, "T2": 0.0, "SL": 0.0, "SpotT1": round(rb_hi + rng1, 2), "SpotT2": round(rb_lo - rng1, 2), "SpotSL": f50, "Active": False})
-    return cards
-
-
-
-
-
-
-
-
-
-
-
 @st.fragment(run_every=60 if (auto_ref and not replay_on) else None)
 def render_live_radar_section():
     now_ist = dt.datetime.now(IST)
     if not replay_on and dt.time(14, 30) <= now_ist.time() <= dt.time(15, 5):
-        st.markdown("<div class='mk-sec-bar sec-amber'>⚡ 14:30–15:05 LATE SCALP MODE — NSE OPTION BUY ONLY (≥1.75% MOVE + 1.5× VOL) · NO NEW SELLS</div>", unsafe_allow_html=True)
+        st.markdown("<div class='mk-sec-bar sec-amber'>⚡ 14:30–15:05 LATE SCALP MODE — NSE OPTION BUY ONLY (≥1.75% MOVE + 1.4× VOL) · NO NEW SELLS</div>", unsafe_allow_html=True)
     elif not replay_on and dt.time(15, 30) < now_ist.time() <= dt.time(23, 30):
         st.markdown("<div class='mk-sec-bar sec-blue'>🌙 NSE CLOSED (VOICE MUTED) · MCX LIVE SESSION ACTIVE UNTIL 23:30 IST</div>", unsafe_allow_html=True)
 
     custom_list = [item.split("·")[0].strip() for item in selected_stocks]
-
     gl_10, top_g_set, top_l_set = fetch_top_gainers_losers_10()
     all_syms = tuple(dict.fromkeys(custom_list + NSE_UNIVERSE + gl_10))
     active_dt = replay_dt if replay_on else None
     batch_map = fetch_nse_batch(all_syms, period="30d" if replay_on else "5d")
 
-
-    
-    
-
     if "announced_signals" not in st.session_state:
         st.session_state["announced_signals"] = set()
-    new_spoken = []
+    nse_spoken = []
 
     idx_cards = scan_indices_buy_only(replay_date=active_dt)
-    st.markdown("<div class='mk-sec-bar sec-blue'>📈 INDEX OPTION BUYING RADAR (BUY CE / PE ONLY · NIFTY · BANKNIFTY · SENSEX)</div>", unsafe_allow_html=True)
+    st.markdown("<div class='mk-sec-bar sec-blue'>📈 INDEX OPTION BUYING RADAR (VWAP + 3/3 · BUY CE / PE ONLY · NIFTY · BANKNIFTY · SENSEX)</div>", unsafe_allow_html=True)
     if idx_cards:
         ic_cols = st.columns(3)
         for col, ic in zip(ic_cols, idx_cards):
             if ic["Active"] and not replay_on:
-                sig_id = f"{now_ist.date()}_{ic['Symbol']}_{ic['Action']}"
+                sig_id = f"{now_ist.date()}_{ic['Symbol']}_{ic['Tag']}"
                 if sig_id not in st.session_state["announced_signals"]:
                     st.session_state["announced_signals"].add(sig_id)
-                    new_spoken.append(f"{ic['Symbol']} {ic['Action']}")
+                    nse_spoken.append(f"{ic['Symbol']} {ic['Action']}")
             c_cls = "mk-card-above" if "CE" in ic["Action"] else ("mk-card-below" if "PE" in ic["Action"] else "mk-card-within")
             p_cls = "p-green" if "CE" in ic["Action"] else ("p-red" if "PE" in ic["Action"] else "p-blue")
             with col:
                 st.markdown(render_radar_card(ic, c_cls, p_cls), unsafe_allow_html=True)
 
-    
     if custom_list:
         insp_cols = st.columns(min(len(custom_list), 4))
         for col, sym_q in zip(insp_cols, custom_list[:4]):
@@ -688,42 +668,40 @@ def render_live_radar_section():
                 )
 
     buy_list, sell_list, movers_df = scan_nse_mtf(batch_map, replay_date=active_dt, low_margin_only=low_margin_only, top_g=top_g_set, top_l=top_l_set)
-    
     for item in (buy_list + sell_list):
         sig_id = f"{now_ist.date()}_{item['Symbol']}_{item['Tag']}"
         if sig_id not in st.session_state["announced_signals"]:
             st.session_state["announced_signals"].add(sig_id)
             if not replay_on:
-                new_spoken.append(f"{item['Symbol']} {item['Action']}")
-        if new_spoken and now_ist.time() <= dt.time(15, 30):
-            play_radar_voice(new_spoken[:6])
-            for sig_msg in new_spoken:
-             st.toast(f"🚨 {sig_msg}", icon="🔥")
+                nse_spoken.append(f"{item['Symbol']} {item['Action']}")
 
+    if nse_spoken and not replay_on and dt.time(9, 15) <= now_ist.time() <= dt.time(15, 30):
+        play_radar_voice(nse_spoken)
+        for sig_msg in nse_spoken:
+            st.toast(f"🚨 {sig_msg}", icon="🔥")
 
-
-
-
-
-    st.markdown(f"<div class='mk-sec-bar sec-amber'>🛡️ TOP 5 NSE OPTION SELLING & TRAP SETUPS · SHAKTI 1×RNG1 ({len(sell_list)}/{len(all_syms)})</div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='mk-sec-bar sec-amber'>🛡️ TOP 5 NSE OPTION SELLING & TRAP SETUPS · VWAP + 3/3 ({len(sell_list)}/{len(all_syms)})</div>", unsafe_allow_html=True)
     if not sell_list:
-        st.caption(f"No MTF-aligned Option Selling setups active yet · Scanned {len(all_syms)} stocks at {now_ist.strftime('%H:%M:%S')} IST")
+        st.caption(f"No VWAP + 3/3 Option Selling setups active · Scanned {len(all_syms)} stocks at {now_ist.strftime('%H:%M:%S')} IST")
     else:
         s_cols = st.columns(5)
         for idx, item in enumerate(sell_list[:5]):
             with s_cols[idx]:
                 st.markdown(render_radar_card(item, "mk-card-within", "p-amber"), unsafe_allow_html=True)
 
-    st.markdown(f"<div class='mk-sec-bar sec-green'>🚀 TOP 5 NSE HIGH-CONVICTION OPTION BUYING SETUPS · SHAKTI 1×RNG1 ({len(buy_list)}/{len(all_syms)})</div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='mk-sec-bar sec-green'>🚀 TOP 5 NSE HIGH-CONVICTION OPTION BUYING SETUPS · VWAP + 3/3 ({len(buy_list)}/{len(all_syms)})</div>", unsafe_allow_html=True)
     if not buy_list:
-        st.caption("No 1.15%+ MTF-aligned Option Buying setups active yet (unlocks >= 09:35 IST).")
+        st.caption("No 1.15%+ VWAP + 3/3 Option Buying setups active yet.")
     else:
         b_cols = st.columns(5)
         for idx, item in enumerate(buy_list[:5]):
             with b_cols[idx]:
                 st.markdown(render_radar_card(item, "mk-card-above" if "CE" in item["Action"] else "mk-card-below", "p-green" if "CE" in item["Action"] else "p-red"), unsafe_allow_html=True)
 
-    st.markdown("<div class='mk-sec-bar sec-blue'>🛢️ MCX COMMODITY LIVE RADAR · 30M RED BAR & PINNED SL GUARD</div>", unsafe_allow_html=True)
+
+
+
+    st.markdown("<div class='mk-sec-bar sec-blue'>🛢️ MCX COMMODITY LIVE RADAR · 30M 3-SESSION (09:00 / 13:30 / 17:00) & PIN SL</div>", unsafe_allow_html=True)
     mcx_list = scan_mcx_30m()
     if mcx_list:
         mcx_spoken = []
@@ -738,7 +716,8 @@ def render_live_radar_section():
             col.markdown(f"<div class='mk-card {'mk-card-above' if 'BULLISH' in m['Signal'] else ('mk-card-below' if 'BEARISH' in m['Signal'] else '')}'><div style='display:flex;justify-content:space-between;align-items:center;'><b style='font-size:13px;color:#f8fafc;'>{m['Name']}</b><span class='mk-pill {sig_cls}'>{m['Signal']}</span></div><div style='font-size:16px;font-weight:800;color:#ffffff;margin:2px 0;'>{m['Spot']:,.2f}</div><div class='mk-meta'>30m RB: {m['RB_Lo']}–{m['RB_Hi']} · 5EMA: {m['EMA5']} · ST: {m['ST']}{m['ST_Dir']}</div><div class='mk-meta'>T1: <b style='color:#34d399;'>{m['T1']}</b> · T2: <b style='color:#7dd3fc;'>{m['T2']}</b> · Mid SL: <b style='color:#fbbf24;'>{m['PinSL']}</b></div></div>", unsafe_allow_html=True)
         if mcx_spoken:
             play_radar_voice(mcx_spoken)
-            st.toast(f"🛢️ {mcx_spoken[0]}", icon="🔔")
+            for m_msg in mcx_spoken:
+                st.toast(f"🛢️ {m_msg}", icon="🔔")
 
     g1, g2, g3 = st.columns([1.2, 1.2, 1.2])
     with g1:
@@ -828,32 +807,10 @@ if not hist_df.empty:
 
 
 
-st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
-mute_voice = st.toggle("🔇 Mute Voice Alerts (NSE & MCX)", value=False, key="mute_voice")
-if mute_voice:
-    components.html("<script>try{window.speechSynthesis.cancel();window.parent.speechSynthesis.cancel();}catch(e){}</script>", height=0)
-
-_orig_play_voice = play_radar_voice
-def play_radar_voice(alerts: list[str]):
-    if st.session_state.get("mute_voice", False):
-        return
-    now_t = dt.datetime.now(IST).time()
-    is_mcx_msg = any("MCX" in a for a in alerts)
-    if not is_mcx_msg and not (dt.time(9, 15) <= now_t <= dt.time(15, 30)):
-        return
-    _orig_play_voice(alerts)
 
 
 
-st.markdown("<div style='height:4px;'></div>", unsafe_allow_html=True)
-_batch_queue = []
-_prev_play = play_radar_voice
 
-def play_radar_voice(alerts: list[str]):
-    if st.session_state.get("mute_voice", False) or not alerts:
-        return
-    for a in alerts:
-        if a not in _batch_queue:
-            _batch_queue.append(a)
-    if len(_batch_queue) == 1:
-        _prev_play(_batch_queue[:6])
+
+
+
