@@ -293,7 +293,7 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             vol_ok = (vol_avg == 0) or (float(curr_bar["Volume"]) >= 1.4 * vol_avg)
             if rb_pct < 0.40 or abs(day_chg) < (1.75 if is_scalp else 0.65) or (is_scalp and not vol_ok):
                 continue
-                        vw_b = (spot > vwap * 1.0005) if use_vwap else True
+            vw_b = (spot > vwap * 1.0005) if use_vwap else True
             vw_s = (spot < vwap * 0.9995) if use_vwap else True
             bull = bool(spot > rb_hi and spot > ema5 and st_dir == 1 and spot > s200_h and spot > sma30 and vw_b)
             bear = bool(spot < rb_lo and spot < ema5 and st_dir == -1 and spot < s200_l and spot < sma30 and vw_s)
