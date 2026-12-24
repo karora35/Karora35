@@ -858,56 +858,7 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
         return [], set(), set()
 
 
-st.markdown("<div style='height:4px;'></div>", unsafe_allow_html=True)
 
-@st.cache_data(ttl=60, show_spinner=False)
-def scan_mcx_30m():
-    mcx_cards = []
-    now_t = dt.datetime.now(IST).time()
-    if now_t >= dt.time(17, 0):
-        sess_tag, win_start, win_end = "S3-US", "17:30", "19:30"
-    elif now_t >= dt.time(13, 30):
-        sess_tag, win_start, win_end = "S2-EU", "14:00", "16:30"
-    else:
-        sess_tag, win_start, win_end = "S1-ASIA", "09:30", "12:30"
-    for name, info in MCX_COMMODITIES.items():
-        raw = yf.download(info["ticker"], period="5d", interval="30m", progress=False)
-        if raw.empty:
-            continue
-        if isinstance(raw.columns, pd.MultiIndex):
-            raw.columns = raw.columns.get_level_values(0)
-        raw.index = raw.index.tz_localize("UTC").tz_convert(IST) if raw.index.tz is None else raw.index.tz_convert(IST)
-        raw = compute_indicators(raw, 14, 2.2)
-        today_df = raw[raw.index.date == raw.index[-1].date()].between_time("09:00", "23:30")
-        if today_df.empty:
-            continue
-        rb_win = today_df.between_time(win_start, win_end)
-        red_bars = rb_win[rb_win["Close"] < rb_win["Open"]]
-        active_sess = sess_tag
-        if red_bars.empty:
-            s1_win = today_df.between_time("09:30", "13:29")
-            red_bars = s1_win[s1_win["Close"] < s1_win["Open"]]
-            active_sess = "S1-ASIA"
-        if red_bars.empty:
-            continue
-        rb = red_bars.iloc[0]
-        rb_hi, rb_lo = round(float(rb["High"]), 2), round(float(rb["Low"]), 2)
-        rng1 = round(max(rb_hi - rb_lo, 0.05), 2)
-        f50 = round(rb_lo + rng1 * 0.50, 2)
-        trig_time, bull, bear = "", False, False
-        for ts_b, r_b in today_df[today_df.index > rb.name].iterrows():
-            c_b, e_b, d_b = float(r_b["Close"]), float(r_b["EMA5"]), int(r_b["ST_DIR"])
-            if c_b > rb_hi and c_b > e_b and d_b == 1:
-                bull, trig_time = True, f" @{ts_b.strftime('%H:%M')} IST"
-                break
-            elif c_b < rb_lo and c_b < e_b and d_b == -1:
-                bear, trig_time = True, f" @{ts_b.strftime('%H:%M')} IST"
-                break
-        curr = today_df.iloc[-1]
-        spot, ema5 = float(curr["Close"]), float(curr["EMA5"])
-        direction = f"{active_sess} BEARISH (BUY PE){trig_time}" if bear else (f"{active_sess} BULLISH (BUY CE){trig_time}" if bull else f"{active_sess} INSIDE 30m RB")
-        mcx_cards.append({"Name": name, "Spot": round(spot, 2), "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": round(ema5, 2), "ST": round(float(curr["ST_VAL"]), 2), "ST_Dir": "↑" if curr["ST_DIR"] == 1 else "↓", "Signal": direction, "T1": round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2), "T2": round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2), "PinSL": f50, "Active": bull or bear})
-    return mcx_cards
 
 
 
