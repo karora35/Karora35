@@ -697,7 +697,7 @@ def render_live_radar_section():
         if new_spoken and now_ist.time() <= dt.time(15, 30):
             play_radar_voice(new_spoken[:6])
             for sig_msg in new_spoken:
-            st.toast(f"🚨 {sig_msg}", icon="🔥")
+             st.toast(f"🚨 {sig_msg}", icon="🔥")
 
 
 
