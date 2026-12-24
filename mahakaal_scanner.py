@@ -478,13 +478,17 @@ def scan_mcx_30m():
             raw.columns = raw.columns.get_level_values(0)
         raw.index = raw.index.tz_localize("UTC").tz_convert(IST) if raw.index.tz is None else raw.index.tz_convert(IST)
         raw = compute_indicators(raw, 14, 2.2)
-        today_df = raw[raw.index.date == raw.index[-1].date()]
-        if today_df.empty:
+        mcx_bars = raw.between_time("09:00", "23:30")
+        if mcx_bars.empty:
             continue
+        today_df = mcx_bars[mcx_bars.index.date == mcx_bars.index[-1].date()]
         rb_win = today_df.between_time(win_start, win_end)
         red_bars = rb_win[rb_win["Close"] < rb_win["Open"]]
+        active_sess = sess_tag
         if red_bars.empty:
-            red_bars = today_df[today_df["Close"] < today_df["Open"]]
+            s1_win = today_df.between_time("09:30", "13:29")
+            red_bars = s1_win[s1_win["Close"] < s1_win["Open"]]
+            active_sess = "S1-ASIA"
         if red_bars.empty:
             continue
         rb = red_bars.iloc[0]
@@ -495,16 +499,17 @@ def scan_mcx_30m():
         for ts_b, r_b in today_df[today_df.index > rb.name].iterrows():
             c_b, e_b, d_b = float(r_b["Close"]), float(r_b["EMA5"]), int(r_b["ST_DIR"])
             if c_b > rb_hi and c_b > e_b and d_b == 1:
-                bull, trig_time = True, f" @{ts_b.strftime('%H:%M')}"
+                bull, trig_time = True, f" @{ts_b.strftime('%H:%M')} IST"
                 break
             elif c_b < rb_lo and c_b < e_b and d_b == -1:
-                bear, trig_time = True, f" @{ts_b.strftime('%H:%M')}"
+                bear, trig_time = True, f" @{ts_b.strftime('%H:%M')} IST"
                 break
         curr = today_df.iloc[-1]
         spot, ema5 = float(curr["Close"]), float(curr["EMA5"])
-        direction = f"{sess_tag} BEARISH (BUY PE){trig_time}" if bear else (f"{sess_tag} BULLISH (BUY CE){trig_time}" if bull else f"{sess_tag} INSIDE 30m RB")
+        direction = f"{active_sess} BEARISH (BUY PE){trig_time}" if bear else (f"{active_sess} BULLISH (BUY CE){trig_time}" if bull else f"{active_sess} INSIDE 30m RB")
         mcx_cards.append({"Name": name, "Spot": round(spot, 2), "RB_Lo": rb_lo, "RB_Hi": rb_hi, "EMA5": round(ema5, 2), "ST": round(float(curr["ST_VAL"]), 2), "ST_Dir": "↑" if curr["ST_DIR"] == 1 else "↓", "Signal": direction, "T1": round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2), "T2": round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2), "PinSL": f50, "Active": bull or bear})
     return mcx_cards
+
 
 def play_radar_voice(alerts: list[str]):
     if not alerts or st.session_state.get("mute_voice", False):
