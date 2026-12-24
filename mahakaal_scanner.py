@@ -842,3 +842,18 @@ def play_radar_voice(alerts: list[str]):
     if not is_mcx_msg and not (dt.time(9, 15) <= now_t <= dt.time(15, 30)):
         return
     _orig_play_voice(alerts)
+
+
+
+st.markdown("<div style='height:4px;'></div>", unsafe_allow_html=True)
+_batch_queue = []
+_prev_play = play_radar_voice
+
+def play_radar_voice(alerts: list[str]):
+    if st.session_state.get("mute_voice", False) or not alerts:
+        return
+    for a in alerts:
+        if a not in _batch_queue:
+            _batch_queue.append(a)
+    if len(_batch_queue) == 1:
+        _prev_play(_batch_queue[:6])
