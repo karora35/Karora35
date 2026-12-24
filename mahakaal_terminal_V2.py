@@ -564,7 +564,7 @@ def render_terminal_radar():
                 st.rerun()
 
         disp_cols = ["Time", "Outcome", "Sess", "Symbol", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
-                df_disp = pd.DataFrame(all_table_rows)[disp_cols]
+        df_disp = pd.DataFrame(all_table_rows)[disp_cols]
         st.dataframe(
             df_disp,
             use_container_width=True,
