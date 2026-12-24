@@ -375,7 +375,8 @@ def scan_indices_slim(replay_date: dt.date | None = None) -> list[dict]:
             prem = est_option_prem(spot, atm, opt_t, 15.0, 4.0)
             t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
             t2_s = round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2)
-            out.append({"TS": curr.name, "Time": t_str, "AgeMin": 5, "Sess": sess, "Symbol": name, "RawSym": name, "Mode": "IDX BUY", "Side": f"BUY {atm} {opt_t}", "Entry": prem, "OptT1": round(prem + abs(t1_s - spot) * 0.5, 1), "OptT2": round(prem + abs(t2_s - spot) * 0.55, 1), "OptSL": round(max(5.0, prem - abs(spot - f50) * 0.5), 1), "Spot": round(spot, 2), "Chg%": round(((spot - day_open) / day_open) * 100.0, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": "ACTIVE", "Active": True})
+                        out.append({"TS": curr.name, "Time": t_str, "AgeMin": 5, "Sess": sess, "Symbol": name, "RawSym": name, "Mode": "IDX BUY", "Side": f"BUY {atm} {opt_t}", "Entry": prem, "OptT1": round(prem + abs(t1_s - spot) * 0.5, 1), "OptT2": round(prem + abs(t2_s - spot) * 0.55, 1), "OptSL": round(max(5.0, prem - abs(spot - f50) * 0.5), 1), "Spot": round(spot, 2), "Chg%": round(((spot - day_open) / day_open) * 100.0, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": "ACTIVE", "Active": True})
+
             else:
             t1_wait = round(rb_hi + rng1, 1) if spot >= f50 else round(rb_lo - rng1, 1)
             out.append({"Symbol": name, "Spot": round(spot, 2), "Chg%": round(((spot - day_open) / day_open) * 100.0, 2), "Side": f"WAIT ({rb_lo}-{rb_hi})", "SpotT1": t1_wait, "SpotSL": f50, "Time": t_str, "Active": False})
