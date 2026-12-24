@@ -196,23 +196,29 @@ def fetch_nse_batch(symbols: tuple, period: str = "5d") -> dict:
 
 
 
-@st.cache_data(ttl=30, show_spinner=False)
+@st.cache_data(ttl=25, show_spinner=False)
 def fetch_real_option_ltp(sym: str, strike: float, opt_type: str) -> float | None:
+    hdrs = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+    slug = sym.lower().replace("&", "-")
+    base = "https://groww.in"
+    gw_url = f"{base}/indices/{slug}" if slug in ("nifty", "banknifty") else f"{base}/stocks/{slug}"
     try:
-        s = requests.Session()
-        s.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
-        base = "https://nseindia.com"
-        s.get(base, timeout=3)
-        r = s.get(f"{base}/api/option-chain-equities?symbol={sym}", timeout=4)
+        r = requests.get(gw_url, headers=hdrs, timeout=4)
         if r.status_code == 200:
-            for row in r.json().get("records", {}).get("data", []):
-                if float(row.get("strikePrice", -1)) == float(strike):
-                    leg = row.get(opt_type)
-                    if leg and float(leg.get("lastPrice", 0)) > 0:
-                        return round(float(leg["lastPrice"]), 2)
+            chains = r.json().get("optionChain", {}).get("optionChains", []) or r.json().get("optionChains", [])
+            for row in chains:
+                sp = float(row.get("strikePrice", 0))
+                if sp > 100000:
+                    sp = sp / 100.0
+                if abs(sp - float(strike)) < 0.05:
+                    leg = row.get("callOption" if opt_type == "CE" else "putOption") or {}
+                    ltp = float(leg.get("ltp", 0))
+                    if ltp > 0:
+                        return round(ltp, 2)
     except Exception:
         pass
     return None
+
 
 def get_strike_step(spot: float) -> float:
     return 2.5 if spot < 150 else (5.0 if spot < 300 else (10.0 if spot < 1000 else (20.0 if spot < 2500 else 50.0)))
