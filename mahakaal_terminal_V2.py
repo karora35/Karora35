@@ -54,11 +54,14 @@ st.markdown("""
     .mk-tbl tr:hover { background: #0f1720; }
     .stButton > button { background-color: #10b981 !important; color: #06090d !important; font-weight: 800 !important; border: none !important; }
     .stButton > button:hover { background-color: #34d399 !important; color: #06090d !important; }
-
 </style>
 """, unsafe_allow_html=True)
 
 IST = pytz.timezone("Asia/Kolkata")
+
+
+
+
 
 NSE_UNIVERSE = [
     "RELIANCE", "TCS", "INFY", "HDFCBANK", "ICICIBANK", "SBIN", "AXISBANK", "KOTAKBANK",
@@ -94,14 +97,10 @@ INDEX_UNIVERSE = {
 }
 MCX_COMMODITIES = {"CRUDEOIL": {"ticker": "CL=F"}, "NATURALGAS": {"ticker": "NG=F"}, "GOLD": {"ticker": "GC=F"}, "SILVER": {"ticker": "SI=F"}}
 
-
-
-
 @st.cache_data(ttl=1800)
 def fetch_nse_ban_list() -> set:
     try:
-        arch = "https://nseindia.com"
-        r = requests.get(arch + "/content/fo/fo_secban.csv", headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
+        r = requests.get("https://nseindia.com", headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
         if r.status_code == 200:
             return {ln.split(",")[-1].strip().upper() for ln in r.text.splitlines() if ln.strip().split(",")[-1].strip().isalpha()}
     except Exception:
@@ -121,15 +120,7 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
     gainers, losers = [], []
     try:
         for sort_dir, bucket in [("desc", gainers), ("asc", losers)]:
-            payload = {
-                "filter": base_filters,
-                "options": {"lang": "en"},
-                "symbols": {"query": {"types": []}, "tickers": []},
-                "columns": ["name", "close", "change"],
-                "sort": {"sortBy": "change", "sortOrder": sort_dir},
-                "range": list((0, 25)),
-
-            }
+            payload = {"filter": base_filters, "options": {"lang": "en"}, "columns": ["name", "close", "change"], "sort": {"sortBy": "change", "sortOrder": sort_dir}, "range":}
             r = requests.post(url, json=payload, timeout=5)
             if r.status_code == 200:
                 for item in r.json().get("data", []):
@@ -141,6 +132,10 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
         return list(dict.fromkeys(gainers + losers)), set(gainers), set(losers)
     except Exception:
         return [], set(), set()
+
+
+
+
 
 def compute_indicators(df: pd.DataFrame, st_period: int = 14, st_mult: float = 2.2) -> pd.DataFrame:
     df = df.copy()
@@ -163,17 +158,22 @@ def compute_indicators(df: pd.DataFrame, st_period: int = 14, st_mult: float = 2
                 up_arr[i] = up_arr[i - 1]
         st_val[i] = lo_arr[i] if st_dir[i] == 1 else up_arr[i]
     df["EMA5"], df["ST_DIR"], df["ST_VAL"] = df["Close"].ewm(span=5, adjust=False).mean(), st_dir, st_val
-    df["SMA200_H"] = df["High"].rolling(80, min_periods=20).mean()
-    df["SMA200_L"] = df["Low"].rolling(80, min_periods=20).mean()
+    df["SMA200_H"], df["SMA200_L"] = df["High"].rolling(80, min_periods=20).mean(), df["Low"].rolling(80, min_periods=20).mean()
     tp = (df["High"] + df["Low"] + df["Close"]) / 3.0
-    day_grp = df.index.date
     vol = df["Volume"].fillna(0) if "Volume" in df.columns else pd.Series(0, index=df.index)
-    if vol.sum() > 0:
-        df["VWAP"] = (tp * vol).groupby(day_grp).cumsum() / vol.groupby(day_grp).cumsum().replace(0, np.nan)
-    else:
-        df["VWAP"] = tp.groupby(day_grp).expanding().mean().reset_index(level=0, drop=True)
-    df["VWAP"] = df["VWAP"].fillna(df["Close"])
+    df["VWAP"] = ((tp * vol).groupby(df.index.date).cumsum() / vol.groupby(df.index.date).cumsum().replace(0, np.nan)).fillna(df["Close"])
     return df
+
+def classify_stock_trend(spot: float, sma30: float, st_dir: int, s200_h: float, s200_l: float, vwap: float, chg: float) -> str:
+    if spot > sma30 and st_dir == 1 and spot > s200_h and spot > vwap and chg >= 1.0:
+        return "⬆️ STRONG UP"
+    if spot > sma30 and st_dir == 1 and spot > vwap:
+        return "↗️ UP"
+    if spot < sma30 and st_dir == -1 and spot < s200_l and spot < vwap and chg <= -1.0:
+        return "⬇️ STRONG DOWN"
+    if spot < sma30 and st_dir == -1 and spot < vwap:
+        return "↘️ DOWN"
+    return "➡️ SIDEWAYS"
 
 @st.cache_data(ttl=25, show_spinner=False)
 def fetch_nse_batch(symbols: tuple, period: str = "5d") -> dict:
@@ -183,9 +183,8 @@ def fetch_nse_batch(symbols: tuple, period: str = "5d") -> dict:
         return out
     is_multi = isinstance(raw.columns, pd.MultiIndex)
     for sym in symbols:
-        key = f"{sym}.NS"
         try:
-            sub = raw[key].dropna(subset=["Open", "High", "Low", "Close"]).copy() if is_multi else raw.dropna().copy()
+            sub = raw[f"{sym}.NS"].dropna(subset=["Open", "High", "Low", "Close"]).copy() if is_multi else raw.dropna().copy()
             if not sub.empty:
                 sub.index = sub.index.tz_localize("UTC").tz_convert(IST) if sub.index.tz is None else sub.index.tz_convert(IST)
                 out[sym] = sub
@@ -193,22 +192,20 @@ def fetch_nse_batch(symbols: tuple, period: str = "5d") -> dict:
             continue
     return out
 
-
-
-
 @st.cache_data(ttl=25, show_spinner=False)
 def fetch_real_option_ltp(sym: str, strike: float, opt_type: str) -> float | None:
     hdrs = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
-    slug = sym.lower().replace("&", "-")
+    idx_map = {"NIFTY": "nifty", "BANKNIFTY": "bank-nifty", "SENSEX": "sensex"}
+    slug = idx_map.get(sym.upper(), sym.lower().replace("&", "-"))
     api_path = "/v1/api/option_chain_service/v1/option_chain"
-    gw_url = f"https://groww.in{api_path}/indices/{slug}" if slug in ("nifty", "banknifty") else f"https://groww.in{api_path}/derivatives/{slug}"
+    gw_url = f"https://groww.in{api_path}/indices/{slug}" if sym.upper() in idx_map else f"https://groww.in{api_path}/derivatives/{slug}"
     try:
         r = requests.get(gw_url, headers=hdrs, timeout=4)
         if r.status_code == 200:
             chains = r.json().get("optionChain", {}).get("optionChains", []) or r.json().get("optionChains", [])
             for row in chains:
                 sp = float(row.get("strikePrice", 0))
-                if sp > 100000:
+                if sp >= 10000:
                     sp = sp / 100.0
                 if abs(sp - float(strike)) < 0.05:
                     leg = row.get("callOption" if opt_type == "CE" else "putOption") or {}
@@ -218,6 +215,8 @@ def fetch_real_option_ltp(sym: str, strike: float, opt_type: str) -> float | Non
     except Exception:
         pass
     return None
+
+
 
 
 
@@ -272,6 +271,7 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
         if low_margin_only and est_sell_margin_lakhs(sym, last_spot) > 1.10:
             continue
         gl_tag = " 🔥G" if sym in top_g else (" ❄️L" if sym in top_l else "")
+        stk_trend = classify_stock_trend(last_spot, last_sma30, last_st, last_s200_h, last_s200_l, last_vwap, final_chg)
         end_idx = len(day_df) if is_replay else max(4, len(day_df) - 1)
         for idx in range(3, end_idx):
             curr_bar = day_df.iloc[idx]
@@ -295,12 +295,15 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             rng1 = round(rb_hi - rb_lo, 2)
             rb_pct = (rng1 / rb_lo) * 100.0
             day_chg = ((spot - day_open) / day_open) * 100.0
+
+
+
+
+
             is_scalp = bar_time >= dt.time(14, 30)
             vol_avg = float(day_df["Volume"].iloc[max(0, idx - 20):idx].mean()) if "Volume" in day_df.columns else 0.0
             vol_ok = (vol_avg == 0) or (float(curr_bar["Volume"]) >= 1.4 * vol_avg)
             if rb_pct < 0.40 or abs(day_chg) < (1.75 if is_scalp else 0.30) or (is_scalp and not vol_ok):
-                continue
-
                 continue
             vw_b = (spot > vwap * 1.0005) if use_vwap else True
             vw_s = (spot < vwap * 0.9995) if use_vwap else True
@@ -313,7 +316,6 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
                 continue
             step, atm = get_strike_step(spot), round(spot / get_strike_step(spot)) * get_strike_step(spot)
             iv_est, f50 = max(23.0, min(42.0, rb_pct * 32.0)), round(rb_lo + rng1 * 0.50, 2)
-
             rest_df = day_df.iloc[idx + 1:]
             age_min = int((last_bar.name - curr_bar.name).total_seconds() // 60)
             if rb_pct >= 0.45 and abs(day_chg) >= 1.05 and iv_est <= 34.0:
@@ -324,29 +326,28 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
                 d1 = max(1.0, round(abs(t1_s - spot) * 0.5, 1))
                 d2 = max(d1 + 1.5, round(abs(t2_s - spot) * 0.55, 1))
                 sl_d = max(1.0, round(abs(spot - f50) * 0.5, 1))
-                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Mode": "OPT BUY", "Side": f"BUY {int(atm) if atm.is_integer() else atm} {opt_t}", "Strike": atm, "OptType": opt_t, "Entry": prem, "OptT1": round(prem + d1, 1), "OptT2": round(prem + d2, 1), "OptSL": round(max(1.0, prem - sl_d), 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, f50, t1_s, t2_s, bull)}
+                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Trend": stk_trend, "Mode": "OPT BUY", "Side": f"BUY {int(atm) if atm.is_integer() else atm} {opt_t}", "Strike": atm, "OptType": opt_t, "Entry": prem, "OptT1": round(prem + d1, 1), "OptT2": round(prem + d2, 1), "OptSL": round(max(1.0, prem - sl_d), 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, f50, t1_s, t2_s, bull)}
             elif not is_scalp:
                 opt_t = "PE" if bull else "CE"
                 strike = math.floor((rb_lo - rng1) / step) * step if bull else math.ceil((rb_hi + rng1) / step) * step
                 prem = max(1.0, est_option_prem(spot, strike, opt_t, iv_est, dte_days=6.0))
-
-
                 t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
                 t2_s = round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2)
                 d1 = max(1.0, round(abs(t1_s - spot) * 0.28, 1))
                 d2 = max(d1 + 1.0, round(abs(t2_s - spot) * 0.28, 1))
                 sl_d = max(1.5, round(abs(spot - (rb_lo if bull else rb_hi)) * 0.3, 1))
-                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Mode": "SAFE SELL", "Side": f"SELL {int(strike) if strike.is_integer() else strike} {opt_t}", "Strike": strike, "OptType": opt_t, "Entry": prem, "OptT1": round(max(0.2, min(prem * 0.55, prem - d1)), 1), "OptT2": round(max(0.05, min(prem * 0.25, prem * 0.55 - 0.3)), 1), "OptSL": round(prem + sl_d, 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_lo if bull else rb_hi, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, rb_lo if bull else rb_hi, t1_s, t2_s, bull)}
-
-
+                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Trend": stk_trend, "Mode": "SAFE SELL", "Side": f"SELL {int(strike) if strike.is_integer() else strike} {opt_t}", "Strike": strike, "OptType": opt_t, "Entry": prem, "OptT1": round(max(0.2, min(prem * 0.55, prem - d1)), 1), "OptT2": round(max(0.05, min(prem * 0.25, prem * 0.55 - 0.3)), 1), "OptSL": round(prem + sl_d, 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_lo if bull else rb_hi, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, rb_lo if bull else rb_hi, t1_s, t2_s, bull)}
     rows = sorted(latest_rows.values(), key=lambda x: x["TS"], reverse=True)
     for r in rows[:8]:
         live_p = fetch_real_option_ltp(r["RawSym"], r["Strike"], r["OptType"]) if not is_replay else None
         if live_p:
+            diff = live_p - r["Entry"]
+            r["Entry"] = live_p
             r["OptT1"] = round(max(0.5, r["OptT1"] + diff), 1)
             r["OptT2"] = round(max(0.5, r["OptT2"] + diff), 1)
             r["OptSL"] = round(max(0.5, r["OptSL"] + diff), 1)
     return rows, pd.DataFrame(movers)
+
 
 
 
@@ -379,8 +380,10 @@ def scan_indices_slim(replay_date: dt.date | None = None, use_vwap: bool = True)
         eval_df = day_df if is_replay else day_df.iloc[:-1]
         day_open, last_b = float(day_df["Open"].iloc[0]), eval_df.iloc[-1]
         last_spot, last_ema5, last_st = float(last_b["Close"]), float(last_b["EMA5"]), int(last_b["ST_DIR"])
-        last_s200_h, last_s200_l = float(last_b["SMA200_H"]), float(last_b["SMA200_L"])
+        last_s200_h, last_s200_l, last_vwap = float(last_b["SMA200_H"]), float(last_b["SMA200_L"]), float(last_b["VWAP"])
         last_sma30 = float(day_30m["SMA5_30"].iloc[-1])
+        idx_chg = ((last_spot - day_open) / day_open) * 100.0
+        idx_trend = classify_stock_trend(last_spot, last_sma30, last_st, last_s200_h, last_s200_l, last_vwap, idx_chg)
         triggered = None
         for idx in range(3, len(eval_df)):
             cb = eval_df.iloc[idx]
@@ -416,10 +419,8 @@ def scan_indices_slim(replay_date: dt.date | None = None, use_vwap: bool = True)
                 d2_i = max(d1_i + 2.0, round(abs(t2_s - spot) * 0.55, 1))
                 sl_i = round(max(5.0, prem - abs(spot - f50) * 0.5), 1)
                 age_m = int((last_b.name - cb.name).total_seconds() // 60)
-                out_lbl = eval_replay_outcome(day_df.iloc[idx + 1:], f50, t1_s, t2_s, bull)
-
-                out_lbl = eval_replay_outcome(rest_df, f50, t1_s, t2_s, bull) if is_replay else ("FRESH" if age_m <= 25 else f"{age_m}m ago")
-                triggered = {"TS": cb.name, "Time": cb.name.strftime(t_fmt), "AgeMin": age_m, "Sess": sess, "Symbol": name, "RawSym": name, "Mode": "IDX BUY", "Side": f"BUY {atm} {opt_t}", "Entry": prem, "OptT1": round(prem + d1_i, 1), "OptT2": round(prem + d2_i, 1), "OptSL": sl_i, "Spot": round(last_spot, 2), "Chg%": round(((last_spot - day_open) / day_open) * 100.0, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": out_lbl, "Active": True}
+                out_lbl = eval_replay_outcome(day_df.iloc[idx + 1:], f50, t1_s, t2_s, bull) if is_replay else ("FRESH" if age_m <= 25 else f"{age_m}m ago")
+                triggered = {"TS": cb.name, "Time": cb.name.strftime(t_fmt), "AgeMin": age_m, "Sess": sess, "Symbol": name, "RawSym": name, "Trend": idx_trend, "Mode": "IDX BUY", "Side": f"BUY {atm} {opt_t}", "Strike": float(atm), "OptType": opt_t, "Entry": prem, "OptT1": round(prem + d1_i, 1), "OptT2": round(prem + d2_i, 1), "OptSL": sl_i, "Spot": round(last_spot, 2), "Chg%": round(idx_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": out_lbl, "Active": True}
                 break
         if triggered:
             out.append(triggered)
@@ -431,8 +432,10 @@ def scan_indices_slim(replay_date: dt.date | None = None, use_vwap: bool = True)
             rng1 = max(rb_hi - rb_lo, 5.0)
             f50 = round(rb_lo + rng1 * 0.5, 1)
             t1_w = round(rb_hi + rng1, 1) if last_spot >= f50 else round(rb_lo - rng1, 1)
-            out.append({"Symbol": name, "Spot": round(last_spot, 2), "Chg%": round(((last_spot - day_open) / day_open) * 100.0, 2), "Side": f"WAIT ({rb_lo}-{rb_hi})", "SpotT1": t1_w, "SpotSL": f50, "Time": last_b.name.strftime(t_fmt), "Active": False})
+            out.append({"Symbol": name, "Spot": round(last_spot, 2), "Chg%": round(idx_chg, 2), "Side": f"WAIT ({rb_lo}-{rb_hi})", "SpotT1": t1_w, "SpotSL": f50, "Time": last_b.name.strftime(t_fmt), "Active": False})
     return out
+
+
 
 
 
@@ -486,12 +489,9 @@ def play_radar_voice(alerts: list[str]):
     spoken_line = ". Next: ".join([a.replace("'", "").replace('"', "") for a in alerts[:6]])
     components.html(f"""<script>(function(){{try{{const s=window.parent.speechSynthesis||window.speechSynthesis;if(s){{s.cancel();}}const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=880;g.gain.value=0.16;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+0.18);setTimeout(function(){{if(s){{const u=new SpeechSynthesisUtterance("Mahakaal Alert. {spoken_line}");u.rate=0.96;s.speak(u);}}}},260);}}catch(e){{}}}})();</script>""", height=0)
 
-
-
-
 h1, h2, h3, h4, h5, h6 = st.columns([2.8, 0.85, 0.9, 1.0, 1.0, 0.95])
 with h1:
-    st.markdown(f"<div class='mk-header'><div><div class='mk-title'>⚡ MAHAKAAL · SHAKTI PRO v5 TERMINAL (92+14)</div><div class='mk-sub-tag'>1-Bar 3/3 Breakout · TradingView Live Gainers/Losers · Toggleable VWAP</div></div><div style='font-size:11px;color:#34d399;font-weight:700;'>● {dt.datetime.now(IST).strftime('%H:%M:%S')} IST</div></div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='mk-header'><div><div class='mk-title'>⚡ MAHAKAAL · SHAKTI PRO v5 TERMINAL (92+14)</div><div class='mk-sub-tag'>1-Bar 3/3 Breakout · SAHI 5-Tier Trend · Toggleable VWAP</div></div><div style='font-size:11px;color:#34d399;font-weight:700;'>● {dt.datetime.now(IST).strftime('%H:%M:%S')} IST</div></div>", unsafe_allow_html=True)
 with h2:
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     if st.button("🔄 Refresh", use_container_width=True):
@@ -511,6 +511,11 @@ with h6:
     mute_voice = st.toggle("🔇 Mute Voice", value=False, key="mute_voice")
     if mute_voice:
         components.html("<script>try{window.speechSynthesis.cancel();window.parent.speechSynthesis.cancel();}catch(e){}</script>", height=0)
+
+
+
+
+
 
 c1, c2, c3, c4 = st.columns([1.0, 1.1, 2.2, 1.0])
 with c1:
@@ -533,8 +538,7 @@ with d2:
 with d3:
     t1_v, t2_v, sl_v = st.session_state.get("calc_t1"), st.session_state.get("calc_t2"), st.session_state.get("calc_sl")
     if t1_v and sl_v:
-        be_px, t1_px, t2_px, sl_px = round((actual_entry + t1_v) / 2.0, 2), t1_v, t2_v, sl_v
-        tag_c = st.session_state.get("calc_label", "Loaded Signal")
+        be_px, t1_px, t2_px, sl_px, tag_c = round((actual_entry + t1_v) / 2.0, 2), t1_v, t2_v, sl_v, st.session_state.get("calc_label", "Loaded Signal")
     else:
         tag_c = "Rupee Rule"
         if calc_side == "Option Buy":
@@ -547,32 +551,32 @@ with d3:
 @st.fragment(run_every=45 if (auto_ref and not replay_on) else None)
 def render_terminal_radar():
     now_ist = dt.datetime.now(IST)
-    if not replay_on and dt.time(14, 30) <= now_ist.time() <= dt.time(15, 5):
-        st.markdown("<div class='mk-sec-bar sec-amber'>⚡ 14:30–15:05 LATE SCALP MODE — OPTION BUY ONLY (≥1.75% MOVE + 1.4× VOL) · NO NEW SELLS</div>", unsafe_allow_html=True)
-    elif not replay_on and dt.time(15, 30) < now_ist.time() <= dt.time(23, 30):
-        st.markdown("<div class='mk-sec-bar sec-blue'>🌙 NSE CLOSED (VOICE MUTED) · MCX LIVE SESSION ACTIVE UNTIL 23:30 IST</div>", unsafe_allow_html=True)
-
     gl_14, top_g, top_l = fetch_top_gainers_losers_10()
     all_syms = tuple(dict.fromkeys(custom_syms + NSE_UNIVERSE + gl_14))
     active_dt = replay_dt if replay_on else None
     batch_map = fetch_nse_batch(all_syms, period="30d" if replay_on else "5d")
-
     if "announced_signals" not in st.session_state:
         st.session_state["announced_signals"] = set()
-    nse_spoken = []
-
     idx_list = scan_indices_slim(replay_date=active_dt, use_vwap=use_vwap)
     mcx_list = scan_mcx_slim()
     nse_rows, movers_df = scan_nse_terminal(batch_map, replay_date=active_dt, low_margin_only=low_margin_only, use_vwap=use_vwap, top_g=top_g, top_l=top_l)
+    adv_pct = round((movers_df["Chg%"] > 0).mean() * 100) if not movers_df.empty else 50
+    n_chg = next((x["Chg%"] for x in idx_list if x["Symbol"] == "NIFTY"), 0.0)
+    b_chg = next((x["Chg%"] for x in idx_list if x["Symbol"] == "BANKNIFTY"), 0.0)
+    if n_chg > 0.30 and b_chg > 0.30 and adv_pct >= 62:
+        mkt_lbl, mkt_cls = "⬆️ MARKET TREND: STRONG UPTREND (Favor CE)", "sec-green"
+    elif n_chg < -0.30 and b_chg < -0.30 and adv_pct <= 38:
+        mkt_lbl, mkt_cls = "⬇️ MARKET TREND: STRONG DOWNTREND (Favor PE)", "sec-red"
+    elif n_chg > 0 and adv_pct >= 52:
+        mkt_lbl, mkt_cls = "↗️ MARKET TREND: UPTREND", "sec-green"
+    elif n_chg < 0 and adv_pct <= 48:
+        mkt_lbl, mkt_cls = "↘️ MARKET TREND: DOWNTREND", "sec-red"
+    else:
+        mkt_lbl, mkt_cls = "➡️ MARKET TREND: SIDEWAYS (Prefer Safe Sell)", "sec-amber"
+    st.markdown(f"<div class='mk-sec-bar {mkt_cls}'>{mkt_lbl} · NIFTY {n_chg:+.2f}% · BANKNIFTY {b_chg:+.2f}% · BREADTH {adv_pct}% ADV</div>", unsafe_allow_html=True)
 
     active_idx = [x for x in idx_list if x.get("Active")]
     all_table_rows = sorted(active_idx + nse_rows, key=lambda x: x["TS"], reverse=True)
-    fresh_rows = [r for r in all_table_rows if r["AgeMin"] <= 25]
-
-    if fresh_rows and not replay_on:
-        tape_txt = "  |  ".join([f"🚨 {r['Time']} {r['Symbol']} {r['Side']} @ ₹{r['Entry']} (T1 ₹{r['OptT1']} · SL ₹{r['OptSL']})" for r in fresh_rows[:4]])
-        st.markdown(f"<div class='mk-sec-bar sec-red'>{tape_txt}</div>", unsafe_allow_html=True)
-
     strip_items = idx_list + mcx_list
     if strip_items:
         s_cols = st.columns(len(strip_items))
@@ -583,6 +587,7 @@ def render_terminal_radar():
             sub = f"T1: {it['SpotT1']} · SL: {it['SpotSL']}" if "SpotT1" in it else f"T1: {it.get('T1', '')} · SL: {it.get('SL', '')}"
             col.markdown(f"<div class='mk-strip {cls}'><div style='display:flex;justify-content:space-between;'><b style='font-size:12px;color:#f8fafc;'>{it['Symbol']}</b><span class='mk-pill {p_cls}'>{it['Side']}</span></div><div style='font-size:14px;font-weight:800;color:#fff;'>{it['Spot']:,.2f}</div><div class='mk-meta'>{sub}</div></div>", unsafe_allow_html=True)
 
+    nse_spoken = []
     for r in all_table_rows:
         sig_id = f"{now_ist.date()}_{r['RawSym']}_{r['Time']}_{r['Side']}"
         if sig_id not in st.session_state["announced_signals"]:
@@ -591,11 +596,9 @@ def render_terminal_radar():
                 nse_spoken.append(f"{r['RawSym']} {r['Side']} at {r['Entry']}")
     if nse_spoken and not replay_on and dt.time(9, 15) <= now_ist.time() <= dt.time(15, 30):
         play_radar_voice(nse_spoken)
-        for msg in nse_spoken:
-            st.toast(f"🚨 {msg}", icon="🔥")
 
     vw_lbl = "VWAP ON" if use_vwap else "VWAP OFF"
-    dt_badge = f" · REPLAY DATE: {replay_dt}" if replay_on else f" · LIVE {now_ist.strftime('%Y-%m-%d %H:%M:%S')} IST"
+    dt_badge = f" · REPLAY: {replay_dt}" if replay_on else f" · LIVE {now_ist.strftime('%H:%M:%S')} IST"
     st.markdown(f"<div class='mk-sec-bar sec-green'>📊 RADAR TABLE ({vw_lbl} · {len(all_table_rows)}/{len(all_syms)} SCANNED{dt_badge})</div>", unsafe_allow_html=True)
     if all_table_rows:
         pick_opts = ["— Select Signal to Auto-Fill Calculator —"] + [f"{r['Time']} · {r['RawSym']} · {r['Side']} @ ₹{r['Entry']}" for r in all_table_rows]
@@ -607,130 +610,16 @@ def render_terminal_radar():
                 sel_r = all_table_rows[pick_opts.index(picked) - 1]
                 st.session_state["calc_lot"] = EST_LOT_SIZE.get(sel_r["RawSym"], 325)
                 st.session_state["calc_mode"] = "Option Sell" if "SELL" in sel_r["Side"] else "Option Buy"
-                st.session_state["calc_entry"] = float(sel_r["Entry"])
-                st.session_state["calc_t1"] = float(sel_r["OptT1"])
-                st.session_state["calc_t2"] = float(sel_r["OptT2"])
-                st.session_state["calc_sl"] = float(sel_r["OptSL"])
+                st.session_state["calc_entry"], st.session_state["calc_t1"], st.session_state["calc_t2"], st.session_state["calc_sl"] = float(sel_r["Entry"]), float(sel_r["OptT1"]), float(sel_r["OptT2"]), float(sel_r["OptSL"])
                 st.session_state["calc_label"] = f"{sel_r['RawSym']} {sel_r['Time']}"
                 st.rerun()
-
-        disp_cols = ["Time", "Outcome", "Sess", "Symbol", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
-        df_disp = pd.DataFrame(all_table_rows)[disp_cols]
+        disp_cols = ["Time", "Outcome", "Sess", "Symbol", "Trend", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
         df_disp = pd.DataFrame(all_table_rows)[disp_cols].copy()
-        df_disp["Entry"] = df_disp["Entry"].map(lambda v: f"₹{v:.1f}")
-        df_disp["OptT1"] = df_disp["OptT1"].map(lambda v: f"₹{v:.1f}")
-        df_disp["OptT2"] = df_disp["OptT2"].map(lambda v: f"₹{v:.1f}")
-        df_disp["OptSL"] = df_disp["OptSL"].map(lambda v: f"₹{v:.1f}")
+        for col_n in ["Entry", "OptT1", "OptT2", "OptSL"]:
+            df_disp[col_n] = df_disp[col_n].map(lambda v: f"₹{v:.1f}")
         df_disp["Chg%"] = df_disp["Chg%"].map(lambda v: f"{v:+.2f}%")
         st.markdown(f"<div class='mk-tbl-wrap'>{df_disp.to_html(classes='mk-tbl', index=False, escape=False)}</div>", unsafe_allow_html=True)
-            
-        
     else:
         st.caption(f"Waiting for 3/3 breakout · Scanned {len(all_syms)} stocks{dt_badge}")
 
-
-
-
-    mcx_spoken = []
-    for m in mcx_list:
-        if m.get("Active") and not replay_on and now_ist.time() <= dt.time(23, 30):
-            m_id = f"{now_ist.date()}_{m['Symbol']}_{m['Side']}"
-            if m_id not in st.session_state["announced_signals"]:
-                st.session_state["announced_signals"].add(m_id)
-                mcx_spoken.append(f"MCX {m['Symbol']} {m['Side']} at {m['Spot']}")
-    if mcx_spoken:
-        play_radar_voice(mcx_spoken)
-        for m_msg in mcx_spoken:
-            st.toast(f"🛢️ {m_msg}", icon="🔔")
-
-    g1, g2, g3 = st.columns([1.2, 1.2, 1.2])
-    with g1:
-        pin_sym = st.text_input("Pin SL Guard Symbol", placeholder="CRUDEOIL or INDIGO")
-    with g2:
-        pin_sl_price = st.number_input("Pinned Spot SL Level", min_value=0.0, value=0.0, step=0.5)
-    with g3:
-        pin_dir = st.selectbox("Alert When Spot Breaks", ["Below SL (Long Exit)", "Above SL (Short Exit)"])
-    if pin_sym.strip() and pin_sl_price > 0:
-        sym_u = pin_sym.strip().upper()
-        live_px = next((m["Spot"] for m in mcx_list if m["Symbol"] == sym_u), float(movers_df[movers_df["Symbol"] == sym_u]["Spot"].iloc[0]) if (not movers_df.empty and not movers_df[movers_df["Symbol"] == sym_u].empty) else None)
-        if live_px is not None:
-            breached = (pin_dir.startswith("Below") and live_px <= pin_sl_price) or (pin_dir.startswith("Above") and live_px >= pin_sl_price)
-            st.markdown(f"<div class='mk-sec-bar {'sec-red' if breached else 'sec-green'}'>{'🚨 PIN SL BREACHED' if breached else '✅ SAFE'} ON {sym_u} · LIVE: {live_px} | PIN SL: {pin_sl_price}</div>", unsafe_allow_html=True)
-            if breached:
-                play_radar_voice([f"Pin stop loss breached on {sym_u}"])
-
 render_terminal_radar()
-
-st.markdown("<div class='mk-sec-bar sec-green'>📸 AUTO-OCR TRADE JOURNAL · SINGLE GOOGLE DRIVE MASTER SHEET</div>", unsafe_allow_html=True)
-hist_df = load_journal()
-today_d = dt.datetime.now(IST).strftime("%d-%b-%Y")
-if not hist_df.empty and "Date" in hist_df.columns:
-    today_rows = hist_df[hist_df["Date"].astype(str).str.contains(today_d)]
-    if len(today_rows) >= 2:
-        day_net = pd.to_numeric(today_rows.get("Net P&L", 0), errors="coerce").sum()
-        if day_net > 0:
-            st.markdown(f"<div class='mk-sec-bar sec-green'>✅ 2 TRADES LOGGED (+₹{day_net:,.0f} NET) — 3RD SETUP UNLOCKED UNTIL 14:30 IST</div>", unsafe_allow_html=True)
-        else:
-            st.markdown(f"<div class='mk-sec-bar sec-red'>⛔ 2 TRADES LOGGED (₹{day_net:,.0f} NET) — DAILY LOSS LOCKOUT ACTIVE</div>", unsafe_allow_html=True)
-
-j1, j2, j3 = st.columns([1.1, 1.4, 0.5])
-with j1:
-    paste_res = paste_image_button("📋 Paste Tradebook (Ctrl+V)", key="paste_tb")
-with j2:
-    up_file = st.file_uploader("Upload Tradebook Screenshot / ICICI CSV / Excel", type=["png", "jpg", "jpeg", "csv", "xlsx"])
-with j3:
-    st.markdown("<div style='height:18px;'></div>", unsafe_allow_html=True)
-    if st.button("🗑️ Clear Paste", use_container_width=True):
-        st.session_state.pop("journal_img", None)
-        st.rerun()
-
-if paste_res is not None and paste_res.image_data is not None:
-    st.session_state["journal_img"] = paste_res.image_data
-if up_file is not None and up_file.name.lower().endswith((".png", ".jpg", ".jpeg")):
-    st.session_state["journal_img"] = Image.open(up_file)
-    up_file = None
-
-saved_img = st.session_state.get("journal_img")
-if saved_img is not None:
-    with st.expander("🖼️ Pasted Tradebook Preview (Click to Collapse)", expanded=True):
-        st.image(saved_img, use_container_width=True)
-
-parsed_df = pd.DataFrame()
-if saved_img is not None or up_file is not None:
-    with st.spinner("Reading trades & calculating P&L..."):
-        parsed_df = parse_icici_any(pil_image=saved_img, uploaded_file=up_file)
-
-if parsed_df.empty:
-    st.info("👇 Paste/Upload ICICI Tradebook above for auto-fill, or enter/edit rows directly below and click Save:")
-    parsed_df = pd.DataFrame([{"Date": today_d, "Symbol": "", "Contract": "", "Qty": 0, "Buy Price": 0.0, "Sell Price": 0.0, "Brokerage": 40.0}])
-
-edited_df = st.data_editor(parsed_df, num_rows="dynamic", use_container_width=True, key="journal_editor")
-edited_df["Points"] = (edited_df["Sell Price"] - edited_df["Buy Price"]).round(2)
-edited_df["Gross P&L"] = (edited_df["Points"] * edited_df["Qty"]).round(2)
-edited_df["Net P&L"] = (edited_df["Gross P&L"] - edited_df["Brokerage"]).round(2)
-edited_df["Status"] = np.where(edited_df["Net P&L"] > 0, "WIN", "LOSS")
-
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("Gross P&L", f"₹{edited_df['Gross P&L'].sum():,.2f}")
-m2.metric("Net P&L (After Brok)", f"₹{edited_df['Net P&L'].sum():,.2f}")
-m3.metric("Legs Closed", f"{len(edited_df)}")
-m4.metric("Win Rate", f"{(edited_df['Net P&L'] > 0).mean() * 100:.0f}%")
-
-if st.button("💾 Append Date-Wise to Master Sheet", type="primary", use_container_width=True):
-    valid_rows = edited_df[(edited_df["Qty"] > 0) & ((edited_df["Buy Price"] > 0) | (edited_df["Sell Price"] > 0))]
-    if valid_rows.empty:
-        st.error("Enter valid Qty and Buy/Sell Price before saving.")
-    else:
-        save_to_journal(valid_rows)
-        st.session_state.pop("journal_img", None)
-        st.success("✅ Saved to MAHAKAAL_Trade_Journal!")
-        st.rerun()
-
-if not hist_df.empty:
-    st.dataframe(hist_df, use_container_width=True)
-
-           
-
-
-
-
