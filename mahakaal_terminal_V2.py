@@ -17,45 +17,42 @@ st.markdown("""
 <style>
     .stApp { background-color: #06090d; color: #f8fafc; font-family: 'Inter', sans-serif; }
     header[data-testid="stHeader"] { display: none; }
-    .block-container { padding: 0.65rem 1.1rem 1.8rem 1.1rem; max-width: 100%; }
+    .block-container { padding: 0.35rem 0.75rem 1rem 0.75rem; max-width: 100%; }
+    [data-testid="stVerticalBlock"] { gap: 0.35rem !important; }
     div[data-baseweb="input"], div[data-baseweb="select"] > div, .stTextInput input, .stNumberInput input, .stDateInput input {
-        background-color: #0b1016 !important; color: #f8fafc !important; border: 1px solid #1e2d3a !important; font-size: 13px !important;
+        background-color: #0b1016 !important; color: #f8fafc !important; border: 1px solid #1e2d3a !important;
+        font-size: 11.5px !important; min-height: 29px !important; height: 29px !important; padding-top: 2px !important; padding-bottom: 2px !important;
     }
-    div[data-baseweb="select"] ul, div[data-baseweb="popover"] { background-color: #0b1016 !important; color: #f8fafc !important; }
-    label, .stWidgetLabel p { color: #94a3b8 !important; font-size: 10px !important; text-transform: uppercase; letter-spacing: 0.5px; }
-    [data-testid="stFileUploader"] section { background-color: #0b1016 !important; border: 1px dashed #233642 !important; color: #f8fafc !important; }
-    [data-testid="stDataFrame"], [data-testid="stDataEditor"] {
-        background-color: #06090d !important; color: #f8fafc !important; border: 1px solid #1e2d3a !important; border-radius: 8px;
-        --gdg-bg-cell: #06090d; --gdg-bg-cell-medium: #0b1016; --gdg-bg-header: #0d141c; --gdg-bg-header-has-focus: #131d28;
-        --gdg-text-dark: #f8fafc; --gdg-text-medium: #e2e8f0; --gdg-text-light: #94a3b8; --gdg-text-header: #ffffff;
-        --gdg-border-color: #1e2d3a; --gdg-accent-color: #10b981;
-    }
-    .mk-header { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(90deg, #091815 0%, #0c1219 55%, #1a0d12 100%); border: 1px solid #1b2e2a; border-radius: 8px; padding: 8px 14px; }
-    .mk-title { font-size: 17px; font-weight: 800; color: #f8fafc; letter-spacing: 0.4px; }
-    .mk-sub-tag { font-size: 11px; color: #34d399; font-weight: 600; }
-    .mk-sec-bar { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; padding: 5px 10px; border-radius: 5px; margin: 8px 0 6px 0; }
+    div[data-baseweb="select"] ul, div[data-baseweb="popover"] { background-color: #0b1016 !important; color: #f8fafc !important; font-size: 11.5px !important; }
+    label, .stWidgetLabel p { color: #94a3b8 !important; font-size: 9px !important; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 1px !important; }
+    [data-testid="stFileUploader"] section { background-color: #0b1016 !important; border: 1px dashed #233642 !important; color: #f8fafc !important; padding: 6px !important; }
+    .mk-header { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(90deg, #091815 0%, #0c1219 55%, #1a0d12 100%); border: 1px solid #1b2e2a; border-radius: 6px; padding: 5px 10px; }
+    .mk-title { font-size: 14px; font-weight: 800; color: #f8fafc; letter-spacing: 0.3px; }
+    .mk-sub-tag { font-size: 10px; color: #34d399; font-weight: 600; }
+    .mk-sec-bar { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; padding: 3px 8px; border-radius: 4px; margin: 3px 0; }
     .sec-green { background: rgba(16,185,129,0.12); color: #34d399; border-left: 3px solid #10b981; }
     .sec-amber { background: rgba(245,158,11,0.12); color: #fbbf24; border-left: 3px solid #f59e0b; }
     .sec-red { background: rgba(239,68,68,0.14); color: #f87171; border-left: 3px solid #ef4444; }
     .sec-blue { background: rgba(56,189,248,0.12); color: #7dd3fc; border-left: 3px solid #38bdf8; }
-    .mk-strip { background: #090d12; border: 1px solid #1b2934; border-radius: 7px; padding: 7px 9px; margin-bottom: 6px; }
+    .mk-strip { background: #090d12; border: 1px solid #1b2934; border-radius: 6px; padding: 4px 7px; margin-bottom: 2px; }
     .mk-strip-bull { border-top: 2px solid #10b981; background: linear-gradient(180deg, #0b1c17, #090d12); }
     .mk-strip-bear { border-top: 2px solid #ef4444; background: linear-gradient(180deg, #1d0e12, #090d12); }
-    .mk-pill { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+    .mk-pill { display: inline-block; padding: 0px 5px; border-radius: 3px; font-size: 9px; font-weight: 700; }
     .p-green { background: rgba(16,185,129,0.2); color: #34d399; }
     .p-red { background: rgba(239,68,68,0.2); color: #f87171; }
     .p-amber { background: rgba(245,158,11,0.2); color: #fbbf24; }
     .p-blue { background: rgba(56,189,248,0.2); color: #7dd3fc; }
-    .mk-meta { font-size: 11px; color: #cbd5e1; }
-    .mk-tbl-wrap { width: 100%; overflow-x: auto; background: #06090d; border: 1px solid #1e2d3a; border-radius: 8px; }
-    .mk-tbl { width: 100%; border-collapse: collapse; font-size: 12px; color: #ffffff; background: #06090d; }
-    .mk-tbl th { background: #0d141c; color: #94a3b8; text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e2d3a; font-size: 11px; text-transform: uppercase; }
-    .mk-tbl td { padding: 7px 10px; border-bottom: 1px solid #131c24; color: #ffffff; white-space: nowrap; }
+    .mk-meta { font-size: 10px; color: #cbd5e1; }
+    .mk-tbl-wrap { width: 100%; overflow-x: auto; background: #06090d; border: 1px solid #1e2d3a; border-radius: 6px; }
+    .mk-tbl { width: 100%; border-collapse: collapse; font-size: 11px; color: #ffffff; background: #06090d; }
+    .mk-tbl th { background: #0d141c; color: #94a3b8; text-align: left; padding: 5px 6px; border-bottom: 1px solid #1e2d3a; font-size: 9.5px; text-transform: uppercase; }
+    .mk-tbl td { padding: 4px 6px; border-bottom: 1px solid #131c24; color: #ffffff; white-space: nowrap; }
     .mk-tbl tr:hover { background: #0f1720; }
-    .stButton > button { background-color: #10b981 !important; color: #06090d !important; font-weight: 800 !important; border: none !important; }
+    .stButton > button { background-color: #10b981 !important; color: #06090d !important; font-weight: 800 !important; border: none !important; min-height: 29px !important; height: 29px !important; padding: 0 10px !important; font-size: 11px !important; }
     .stButton > button:hover { background-color: #34d399 !important; color: #06090d !important; }
 </style>
 """, unsafe_allow_html=True)
+
 
 IST = pytz.timezone("Asia/Kolkata")
 
@@ -497,64 +494,49 @@ def play_radar_voice(alerts: list[str]):
     spoken_line = ". Next: ".join([a.replace("'", "").replace('"', "") for a in alerts[:6]])
     components.html(f"""<script>(function(){{try{{const s=window.parent.speechSynthesis||window.speechSynthesis;if(s){{s.cancel();}}const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=880;g.gain.value=0.16;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+0.18);setTimeout(function(){{if(s){{const u=new SpeechSynthesisUtterance("Mahakaal Alert. {spoken_line}");u.rate=0.96;s.speak(u);}}}},260);}}catch(e){{}}}})();</script>""", height=0)
 
-h1, h2, h3, h4, h5, h6 = st.columns([2.8, 0.85, 0.9, 1.0, 1.0, 0.95])
+h1, h2, h3, h4, h5, h6 = st.columns([2.9, 0.75, 0.85, 0.9, 0.9, 0.9])
 with h1:
-    st.markdown(f"<div class='mk-header'><div><div class='mk-title'>⚡ MAHAKAAL · SHAKTI PRO v5 TERMINAL (92+14)</div><div class='mk-sub-tag'>1-Bar 3/3 Breakout · SAHI 5-Tier Trend · Toggleable VWAP</div></div><div style='font-size:11px;color:#34d399;font-weight:700;'>● {dt.datetime.now(IST).strftime('%H:%M:%S')} IST</div></div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='mk-header'><div><div class='mk-title'>⚡ MAHAKAAL · SHAKTI PRO v5 (92+14)</div><div class='mk-sub-tag'>1-Bar 3/3 Breakout · SAHI 5-Tier Trend · Toggleable VWAP</div></div><div style='font-size:10px;color:#34d399;font-weight:700;'>● {dt.datetime.now(IST).strftime('%H:%M:%S')} IST</div></div>", unsafe_allow_html=True)
 with h2:
-    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     if st.button("🔄 Refresh", use_container_width=True):
         st.cache_data.clear()
         st.rerun()
 with h3:
-    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-    auto_ref = st.toggle("⏱️ Auto 45s", value=True)
+    auto_ref = st.toggle("⏱️ 45s", value=True)
 with h4:
-    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-    use_vwap = st.toggle("📊 VWAP Filter", value=True)
+    use_vwap = st.toggle("📊 VWAP", value=True)
 with h5:
-    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-    low_margin_only = st.toggle("💰 Low Margin", value=False)
+    low_margin_only = st.toggle("💰 Low Mgn", value=False)
 with h6:
-    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-    mute_voice = st.toggle("🔇 Mute Voice", value=False, key="mute_voice")
+    mute_voice = st.toggle("🔇 Mute", value=False, key="mute_voice")
     if mute_voice:
         components.html("<script>try{window.speechSynthesis.cancel();window.parent.speechSynthesis.cancel();}catch(e){}</script>", height=0)
 
-
-
-
-
-
-c1, c2, c3, c4 = st.columns([1.0, 1.1, 2.2, 1.0])
+c1, c2, c3, c4, c5, c6, c7 = st.columns([0.75, 0.95, 1.35, 0.75, 0.85, 0.85, 2.3])
 with c1:
-    replay_on = st.toggle("⏪ Day Replay", value=False)
+    replay_on = st.toggle("⏪ Replay", value=False)
 with c2:
-    replay_dt = st.date_input("Replay Date", value=dt.date.today() - dt.timedelta(days=1), disabled=not replay_on)
+    replay_dt = st.date_input("Date", value=dt.date.today() - dt.timedelta(days=1), disabled=not replay_on)
 with c3:
-    custom_syms = st.multiselect("Add Extra Symbols to Scan", options=sorted(list(EST_LOT_SIZE.keys())), placeholder="Optional: pick extra stock...")
+    custom_syms = st.multiselect("Extra Symbols", options=sorted(list(EST_LOT_SIZE.keys())), placeholder="+ Add stock...")
 with c4:
-    lot_sz = st.number_input("1-Lot Size", min_value=1, value=st.session_state.get("calc_lot", 325), step=25)
-
-pts_be, pts_tgt, pts_sl = round(1000.0 / lot_sz, 2), round(2500.0 / lot_sz, 2), round(1500.0 / lot_sz, 2)
-st.markdown(f"<div class='mk-sec-bar sec-blue'>🛡️ 1-LOT DISCIPLINE BAR (LOT {lot_sz} · MAX SL -₹1,500 / {pts_sl} PTS)</div>", unsafe_allow_html=True)
-
-d1, d2, d3 = st.columns([1.1, 1.2, 2.7])
-with d1:
-    calc_side = st.selectbox("Trade Side", ["Option Buy", "Option Sell"], index=0 if st.session_state.get("calc_mode", "Option Buy") == "Option Buy" else 1)
-with d2:
-    actual_entry = st.number_input("Entry Price (₹)", min_value=0.5, value=float(st.session_state.get("calc_entry", 10.0)), step=0.25)
-with d3:
+    lot_sz = st.number_input("Lot Size", min_value=1, value=st.session_state.get("calc_lot", 325), step=25)
+with c5:
+    calc_side = st.selectbox("Side", ["Option Buy", "Option Sell"], index=0 if st.session_state.get("calc_mode", "Option Buy") == "Option Buy" else 1)
+with c6:
+    actual_entry = st.number_input("Entry (₹)", min_value=0.5, value=float(st.session_state.get("calc_entry", 10.0)), step=0.25)
+with c7:
+    pts_be, pts_tgt, pts_sl = round(1000.0 / lot_sz, 2), round(2500.0 / lot_sz, 2), round(1500.0 / lot_sz, 2)
     t1_v, t2_v, sl_v = st.session_state.get("calc_t1"), st.session_state.get("calc_t2"), st.session_state.get("calc_sl")
     if t1_v and sl_v:
-        be_px, t1_px, t2_px, sl_px, tag_c = round((actual_entry + t1_v) / 2.0, 2), t1_v, t2_v, sl_v, st.session_state.get("calc_label", "Loaded Signal")
+        be_px, t1_px, t2_px, sl_px, tag_c = round((actual_entry + t1_v) / 2.0, 2), t1_v, t2_v, sl_v, st.session_state.get("calc_label", "Loaded")
+    elif calc_side == "Option Buy":
+        be_px, t1_px, t2_px, sl_px, tag_c = round(actual_entry + pts_be, 2), round(actual_entry + pts_tgt, 2), round(actual_entry + pts_tgt * 1.5, 2), round(max(0.05, actual_entry - pts_sl), 2), "₹-Rule"
     else:
-        tag_c = "Rupee Rule"
-        if calc_side == "Option Buy":
-            be_px, t1_px, t2_px, sl_px = round(actual_entry + pts_be, 2), round(actual_entry + pts_tgt, 2), round(actual_entry + pts_tgt * 1.5, 2), round(max(0.05, actual_entry - pts_sl), 2)
-        else:
-            be_px, t1_px, t2_px, sl_px = round(max(0.05, actual_entry - pts_be), 2), round(max(0.05, actual_entry - pts_tgt), 2), round(max(0.05, actual_entry - pts_tgt * 1.5), 2), round(actual_entry + pts_sl, 2)
+        be_px, t1_px, t2_px, sl_px, tag_c = round(max(0.05, actual_entry - pts_be), 2), round(max(0.05, actual_entry - pts_tgt), 2), round(max(0.05, actual_entry - pts_tgt * 1.5), 2), round(actual_entry + pts_sl, 2), "₹-Rule"
     risk_rs = round(abs(actual_entry - sl_px) * lot_sz, 0)
-    st.markdown(f"<div class='mk-strip' style='margin-top:16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;'><span class='mk-meta'>[{tag_c}] ENTRY: <b style='color:#f8fafc;'>₹{actual_entry:.2f}</b></span><span class='mk-meta'>LOCK BE: <b style='color:#7dd3fc;'>₹{be_px:.2f}</b></span><span class='mk-meta'>T1: <b style='color:#34d399;'>₹{t1_px:.2f}</b></span><span class='mk-meta'>T2: <b style='color:#a7f3d0;'>₹{t2_px:.2f}</b></span><span class='mk-meta'>SL (-₹{int(risk_rs)}): <b style='color:#f87171;'>₹{sl_px:.2f}</b></span></div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='mk-strip' style='margin-top:13px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;'><span class='mk-meta'>[{tag_c}] <b>₹{actual_entry:.1f}</b></span><span class='mk-meta'>BE:<b style='color:#7dd3fc;'>₹{be_px:.1f}</b></span><span class='mk-meta'>T1:<b style='color:#34d399;'>₹{t1_px:.1f}</b></span><span class='mk-meta'>T2:<b style='color:#a7f3d0;'>₹{t2_px:.1f}</b></span><span class='mk-meta'>SL(-₹{int(risk_rs)}):<b style='color:#f87171;'>₹{sl_px:.1f}</b></span></div>", unsafe_allow_html=True)
+
 
 @st.fragment(run_every=45 if (auto_ref and not replay_on) else None)
 def render_terminal_radar():
