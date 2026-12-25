@@ -50,6 +50,9 @@ st.markdown("""
     .mk-tbl tr:hover { background: #0f1720; }
     .stButton > button { background-color: #10b981 !important; color: #06090d !important; font-weight: 800 !important; border: none !important; min-height: 29px !important; height: 29px !important; padding: 0 10px !important; font-size: 11px !important; }
     .stButton > button:hover { background-color: #34d399 !important; color: #06090d !important; }
+    div[data-baseweb="select"] > div { min-height: 26px !important; height: 26px !important; padding: 0 6px !important; font-size: 11px !important; }
+    div[data-baseweb="input"] > div, .stTextInput input, .stNumberInput input, .stDateInput input { min-height: 26px !important; height: 26px !important; padding: 0 6px !important; font-size: 11px !important; }
+    .stNumberInput button { height: 26px !important; width: 22px !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -512,7 +515,8 @@ with h6:
     if mute_voice:
         components.html("<script>try{window.speechSynthesis.cancel();window.parent.speechSynthesis.cancel();}catch(e){}</script>", height=0)
 
-c1, c2, c3, c4, c5, c6, c7 = st.columns([0.75, 0.95, 1.35, 0.75, 0.85, 0.85, 2.3])
+c1, c2, c3, c4, c5, c6, c7 = st.columns([0.85, 0.95, 1.35, 0.75, 1.05, 0.80, 2.25])
+
 with c1:
     replay_on = st.toggle("⏪ Replay", value=False)
 with c2:
@@ -592,7 +596,8 @@ def render_terminal_radar():
     st.markdown(f"<div class='mk-sec-bar sec-green'>📊 RADAR TABLE ({vw_lbl} · {len(all_table_rows)}/{len(all_syms)} SCANNED{dt_badge})</div>", unsafe_allow_html=True)
     if all_table_rows:
         pick_opts = ["— Select Signal to Auto-Fill Calculator —"] + [f"{r['Time']} · {r['RawSym']} · {r['Side']} @ ₹{r['Entry']}" for r in all_table_rows]
-        ld1, ld2 = st.columns([3.2, 1.0])
+        ld1, ld2, _ = st.columns([2.2, 0.9, 2.9])
+
         with ld1:
             picked = st.selectbox("One-Click Load Into Calculator", options=pick_opts, label_visibility="collapsed")
         with ld2:
