@@ -631,3 +631,75 @@ def render_terminal_radar():
         st.caption(f"Waiting for 3/3 breakout · Scanned {len(all_syms)} stocks{dt_badge}")
 
 render_terminal_radar()
+
+
+
+
+st.markdown("<div class='mk-sec-bar sec-green'>📸 AUTO-OCR TRADE JOURNAL · SINGLE GOOGLE DRIVE MASTER SHEET</div>", unsafe_allow_html=True)
+hist_df = load_journal()
+today_d = dt.datetime.now(IST).strftime("%d-%b-%Y")
+if not hist_df.empty and "Date" in hist_df.columns:
+    today_rows = hist_df[hist_df["Date"].astype(str).str.contains(today_d)]
+    if len(today_rows) >= 2:
+        day_net = pd.to_numeric(today_rows.get("Net P&L", 0), errors="coerce").sum()
+        if day_net > 0:
+            st.markdown(f"<div class='mk-sec-bar sec-green'>✅ 2 TRADES LOGGED (+₹{day_net:,.0f} NET) — 3RD SETUP UNLOCKED UNTIL 14:30 IST</div>", unsafe_allow_html=True)
+        else:
+            st.markdown(f"<div class='mk-sec-bar sec-red'>⛔ 2 TRADES LOGGED (₹{day_net:,.0f} NET) — DAILY LOSS LOCKOUT ACTIVE</div>", unsafe_allow_html=True)
+
+j1, j2, j3 = st.columns([1.1, 1.4, 0.5])
+with j1:
+    paste_res = paste_image_button("📋 Paste Tradebook (Ctrl+V)", key="paste_tb")
+with j2:
+    up_file = st.file_uploader("Upload Tradebook Screenshot / ICICI CSV / Excel", type=["png", "jpg", "jpeg", "csv", "xlsx"])
+with j3:
+    st.markdown("<div style='height:18px;'></div>", unsafe_allow_html=True)
+    if st.button("🗑️ Clear Paste", use_container_width=True):
+        st.session_state.pop("journal_img", None)
+        st.rerun()
+
+if paste_res is not None and paste_res.image_data is not None:
+    st.session_state["journal_img"] = paste_res.image_data
+if up_file is not None and up_file.name.lower().endswith((".png", ".jpg", ".jpeg")):
+    st.session_state["journal_img"] = Image.open(up_file)
+    up_file = None
+
+saved_img = st.session_state.get("journal_img")
+if saved_img is not None:
+    with st.expander("🖼️ Pasted Tradebook Preview (Click to Collapse)", expanded=True):
+        st.image(saved_img, use_container_width=True)
+
+parsed_df = pd.DataFrame()
+if saved_img is not None or up_file is not None:
+    with st.spinner("Reading trades & calculating P&L..."):
+        parsed_df = parse_icici_any(pil_image=saved_img, uploaded_file=up_file)
+
+if parsed_df.empty:
+    st.info("👇 Paste/Upload ICICI Tradebook above for auto-fill, or enter/edit rows directly below and click Save:")
+    parsed_df = pd.DataFrame([{"Date": today_d, "Symbol": "", "Contract": "", "Qty": 0, "Buy Price": 0.0, "Sell Price": 0.0, "Brokerage": 40.0}])
+
+edited_df = st.data_editor(parsed_df, num_rows="dynamic", use_container_width=True, key="journal_editor")
+edited_df["Points"] = (edited_df["Sell Price"] - edited_df["Buy Price"]).round(2)
+edited_df["Gross P&L"] = (edited_df["Points"] * edited_df["Qty"]).round(2)
+edited_df["Net P&L"] = (edited_df["Gross P&L"] - edited_df["Brokerage"]).round(2)
+edited_df["Status"] = np.where(edited_df["Net P&L"] > 0, "WIN", "LOSS")
+
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Gross P&L", f"₹{edited_df['Gross P&L'].sum():,.2f}")
+m2.metric("Net P&L (After Brok)", f"₹{edited_df['Net P&L'].sum():,.2f}")
+m3.metric("Legs Closed", f"{len(edited_df)}")
+m4.metric("Win Rate", f"{(edited_df['Net P&L'] > 0).mean() * 100:.0f}%")
+
+if st.button("💾 Append Date-Wise to Master Sheet", type="primary", use_container_width=True):
+    valid_rows = edited_df[(edited_df["Qty"] > 0) & ((edited_df["Buy Price"] > 0) | (edited_df["Sell Price"] > 0))]
+    if valid_rows.empty:
+        st.error("Enter valid Qty and Buy/Sell Price before saving.")
+    else:
+        save_to_journal(valid_rows)
+        st.session_state.pop("journal_img", None)
+        st.success("✅ Saved to MAHAKAAL_Trade_Journal!")
+        st.rerun()
+
+if not hist_df.empty:
+    st.dataframe(hist_df, use_container_width=True)
+
