@@ -125,7 +125,8 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
                 "options": {"lang": "en"},
                 "columns": ["name", "close", "change"],
                 "sort": {"sortBy": "change", "sortOrder": sort_dir},
-                "range":,
+                "range": list((0, 25)),
+
             }
             r = requests.post(url, json=payload, timeout=5)
             if r.status_code == 200:
