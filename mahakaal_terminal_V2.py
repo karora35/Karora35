@@ -326,6 +326,18 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             iv_est, f50 = max(23.0, min(42.0, rb_pct * 32.0)), round(rb_lo + rng1 * 0.50, 2)
             rest_df = day_df.iloc[idx + 1:]
             age_min = int((last_bar.name - curr_bar.name).total_seconds() // 60)
+                        orb_30 = day_df.between_time("09:15", "09:44")
+            orb_hi = float(orb_30["High"].max()) if not orb_30.empty else rb_hi
+            orb_lo = float(orb_30["Low"].min()) if not orb_30.empty else rb_lo
+            last6 = day_df.iloc[max(0, len(day_df) - 6):]
+            b6 = int((last6["Close"] > last6["Open"]).sum())
+            s6 = int((last6["Close"] < last6["Open"]).sum())
+            is_6b_conf = (
+                len(day_df) >= 7
+                and ((bull and last_spot > orb_hi and b6 >= 4) or (bear and last_spot < orb_lo and s6 >= 4))
+            )
+            conf_pill = "<span class='mk-pill p-green'>✅ 6B+ORB</span>" if is_6b_conf else "<span class='mk-pill p-amber'>⚡ EARLY</span>"
+
             if rb_pct >= 0.45 and abs(day_chg) >= 1.05 and iv_est <= 34.0:
                 opt_t = "CE" if bull else "PE"
                 prem = est_option_prem(spot, atm, opt_t, iv_est)
@@ -613,7 +625,14 @@ def render_terminal_radar():
         for col_n in ["Entry", "OptT1", "OptT2", "OptSL"]:
             df_disp[col_n] = df_disp[col_n].map(lambda v: f"₹{v:.1f}")
         df_disp["Chg%"] = df_disp["Chg%"].map(lambda v: f"{v:+.2f}%")
-        st.markdown(f"<div class='mk-tbl-wrap'>{df_disp.to_html(classes='mk-tbl', index=False, escape=False)}</div>", unsafe_allow_html=True)
+                tbl_html = df_disp.to_html(classes="mk-tbl", index=False, escape=False)
+        rows_html = tbl_html.split("<tr>")
+        tbl_html = rows_html[0] + "".join(
+            ("<tr style='background:rgba(16,185,129,0.12);'>" + r) if "✅ 6B+ORB" in r else ("<tr>" + r)
+            for r in rows_html[1:]
+        )
+        st.markdown(f"<div class='mk-tbl-wrap'>{tbl_html}</div>", unsafe_allow_html=True)
+
     else:
         st.caption(f"Waiting for 3/3 breakout · Scanned {len(all_syms)} stocks{dt_badge}")
 
