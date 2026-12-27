@@ -346,7 +346,7 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             conf_pill = "<span class='mk-pill p-green'>✅ 6B+ORB</span>" if is_6b_conf else "<span class='mk-pill p-amber'>⚡ EARLY</span>"
 
 
-                if not is_7b_sell and rb_pct >= 0.45 and abs(day_chg) >= 1.05 and iv_est <= 34.0:
+        if not is_7b_sell and rb_pct >= 0.45 and abs(day_chg) >= 1.05 and iv_est <= 34.0:
                 opt_t = "CE" if bull else "PE"
                 prem = est_option_prem(spot, atm, opt_t, iv_est)
                 t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
