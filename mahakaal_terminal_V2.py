@@ -326,17 +326,15 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             iv_est, f50 = max(23.0, min(42.0, rb_pct * 32.0)), round(rb_lo + rng1 * 0.50, 2)
             rest_df = day_df.iloc[idx + 1:]
             age_min = int((last_bar.name - curr_bar.name).total_seconds() // 60)
-                        orb_30 = day_df.between_time("09:15", "09:44")
+            orb_30 = day_df.between_time("09:15", "09:44")
             orb_hi = float(orb_30["High"].max()) if not orb_30.empty else rb_hi
             orb_lo = float(orb_30["Low"].min()) if not orb_30.empty else rb_lo
             last6 = day_df.iloc[max(0, len(day_df) - 6):]
             b6 = int((last6["Close"] > last6["Open"]).sum())
             s6 = int((last6["Close"] < last6["Open"]).sum())
-            is_6b_conf = (
-                len(day_df) >= 7
-                and ((bull and last_spot > orb_hi and b6 >= 4) or (bear and last_spot < orb_lo and s6 >= 4))
-            )
+            is_6b_conf = len(day_df) >= 7 and ((bull and last_spot > orb_hi and b6 >= 4) or (bear and last_spot < orb_lo and s6 >= 4))
             conf_pill = "<span class='mk-pill p-green'>✅ 6B+ORB</span>" if is_6b_conf else "<span class='mk-pill p-amber'>⚡ EARLY</span>"
+
 
             if rb_pct >= 0.45 and abs(day_chg) >= 1.05 and iv_est <= 34.0:
                 opt_t = "CE" if bull else "PE"
