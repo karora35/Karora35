@@ -623,7 +623,7 @@ def render_terminal_radar():
         for col_n in ["Entry", "OptT1", "OptT2", "OptSL"]:
             df_disp[col_n] = df_disp[col_n].map(lambda v: f"₹{v:.1f}")
         df_disp["Chg%"] = df_disp["Chg%"].map(lambda v: f"{v:+.2f}%")
-            tbl_html = df_disp.to_html(classes="mk-tbl", index=False, escape=False)
+        tbl_html = df_disp.to_html(classes="mk-tbl", index=False, escape=False)
         rows_html = tbl_html.split("<tr>")
         tbl_html = rows_html[0] + "".join(
             ("<tr style='background:rgba(16,185,129,0.12);'>" + r) if "✅ 6B+ORB" in r else ("<tr>" + r)
