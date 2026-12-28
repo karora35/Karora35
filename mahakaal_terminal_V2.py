@@ -691,13 +691,16 @@ def render_terminal_radar():
                 st.session_state["calc_orig_entry"] = float(sel_r["Entry"])
                 st.session_state["calc_label"] = f"{sel_r['RawSym']} {sel_r['Time']}"
                 st.rerun()
-        disp_cols = ["Time", "Outcome", "Sess", "Symbol", "Gate", "Trend", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
+        disp_cols = ["Time", "Outcome", "Max%", "Sess", "Symbol", "Gate", "Trend", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
+        for r in all_table_rows:
+            r.setdefault("Max%", 0.0)
         df_disp = pd.DataFrame(all_table_rows)[disp_cols].copy()
         df_disp["Entry"] = df_disp["Entry"].map(lambda v: f"~EST ₹{v:.1f}")
         for col_n in ["OptT1", "OptT2", "OptSL"]:
             df_disp[col_n] = df_disp[col_n].map(lambda v: f"₹{v:.1f}")
         df_disp["Chg%"] = df_disp["Chg%"].map(lambda v: f"{v:+.2f}%")
         df_disp["Max%"] = df_disp["Max%"].map(lambda v: f"{v:+.2f}%")
+
         tbl_html = df_disp.to_html(classes="mk-tbl", index=False, escape=False)
         rows_html = tbl_html.split("<tr>")
         tbl_html = rows_html[0] + "".join(
