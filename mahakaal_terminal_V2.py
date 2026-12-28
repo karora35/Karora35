@@ -578,7 +578,7 @@ with c6:
 with c7:
     pts_be, pts_tgt, pts_sl = round(1000.0 / lot_sz, 2), round(2500.0 / lot_sz, 2), round(1500.0 / lot_sz, 2)
     t1_v, t2_v, sl_v = st.session_state.get("calc_t1"), st.session_state.get("calc_t2"), st.session_state.get("calc_sl")
-        if t1_v and sl_v:
+    if t1_v and sl_v:
         orig_e = float(st.session_state.get("calc_orig_entry", actual_entry))
         if calc_side == "Option Buy":
             t1_px = round(actual_entry + max(0.5, t1_v - orig_e), 2)
