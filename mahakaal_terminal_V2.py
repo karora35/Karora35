@@ -131,6 +131,24 @@ def fetch_nse_ban_list() -> set:
         pass
     return set()
 
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def fetch_live_fno_symbols() -> set:
+    try:
+        url = "".join(["https://nsearchives.", "nseindia", ".com/content/fo/fo_mktlots.csv"])
+        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
+        if r.status_code == 200:
+            syms = {ln.split(",")[1].strip().upper() for ln in r.text.splitlines()[1:] if len(ln.split(",")) > 1}
+            clean = {s for s in syms if s.isalpha() and s not in ("SYMBOL", "NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY")}
+            if len(clean) > 150:
+                return clean | FNO_ALLOWED
+    except Exception:
+        pass
+    return FNO_ALLOWED
+
+
+
 @st.cache_data(ttl=90, show_spinner=False)
 def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
     url = "".join(["https://scanner.", "tradingview", ".com/india/scan"])
