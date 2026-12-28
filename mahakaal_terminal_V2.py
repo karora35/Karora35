@@ -205,45 +205,46 @@ def fetch_nse_batch(symbols: tuple, period: str = "5d") -> dict:
             continue
     return out
 
-@st.cache_data(ttl=25, show_spinner=False)
+@st.cache_data(ttl=30, show_spinner=False)
 def fetch_real_option_ltp(sym: str, strike: float, opt_type: str) -> float | None:
+    clean = sym.replace(".NS", "").upper().strip()
+    idx_map = {"NIFTY": "nifty", "BANKNIFTY": "bank-nifty", "SENSEX": "sensex"}
+    slug = idx_map.get(clean, clean.lower().replace("&", "-"))
+    api_path = "/v1/api/option_chain_service/v1/option_chain"
+    gw_url = f"https://groww.in{api_path}/indices/{slug}" if clean in idx_map else f"https://groww.in{api_path}/derivatives/{slug}"
     hdrs = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         "Accept": "application/json",
         "Referer": "https://groww.in",
+        "Origin": "https://groww.in",
     }
-    idx_map = {"NIFTY": "nifty", "BANKNIFTY": "bank-nifty", "SENSEX": "sensex"}
-    clean = sym.replace(".NS", "").upper().strip()
-    slug = idx_map.get(clean, clean.lower().replace("&", "-"))
-    api_path = "/v1/api/option_chain_service/v1/option_chain"
-    base_url = f"https://groww.in{api_path}/indices/{slug}" if clean in idx_map else f"https://groww.in{api_path}/derivatives/{slug}"
     try:
-        r = requests.get(base_url, headers=hdrs, timeout=4)
-        if r.status_code != 200:
-            return None
-        data = r.json()
-        expiries = data.get("optionChain", {}).get("expiryDetailsDto", {}).get("expiryDates", [])
-        today_s = dt.datetime.now(IST).strftime("%Y-%m-%d")
-        valid_exps = [e for e in expiries if e > today_s]
-        if valid_exps:
-            r2 = requests.get(f"{base_url}?expiry={valid_exps[0]}", headers=hdrs, timeout=4)
-            if r2.status_code == 200:
-                data = r2.json()
-        chains = data.get("optionChain", {}).get("optionChains", []) or data.get("optionChains", [])
-        for row in chains:
-            sp = float(row.get("strikePrice", 0))
-            if sp >= 10000:
-                sp = sp / 100.0
-            if abs(sp - float(strike)) < 0.05:
-                leg = row.get("callOption" if opt_type == "CE" else "putOption") or {}
-                ltp = float(leg.get("ltp") or 0)
-                bid, ask = float(leg.get("bestBidPrice") or 0), float(leg.get("bestAskPrice") or 0)
-                px = ltp if ltp > 0 else ((bid + ask) / 2.0 if (bid > 0 and ask > 0) else 0)
-                if px > 0:
-                    return round(px, 2)
+        r = requests.get(gw_url, headers=hdrs, timeout=4)
+        if r.status_code == 200:
+            data = r.json()
+            exps = data.get("optionChain", {}).get("expiryDetailsDto", {}).get("expiryDates", [])
+            min_s = (dt.datetime.now(IST).date() + dt.timedelta(days=2)).strftime("%Y-%m-%d")
+            valid_exps = [e for e in exps if e > min_s]
+            if valid_exps:
+                r2 = requests.get(f"{gw_url}?expiry={valid_exps[0]}", headers=hdrs, timeout=4)
+                if r2.status_code == 200:
+                    data = r2.json()
+            chains = data.get("optionChain", {}).get("optionChains", []) or data.get("optionChains", [])
+            for row in chains:
+                sp = float(row.get("strikePrice", 0))
+                if sp >= 10000:
+                    sp = sp / 100.0
+                if abs(sp - float(strike)) < 0.05:
+                    leg = row.get("callOption" if opt_type == "CE" else "putOption") or {}
+                    ltp = float(leg.get("ltp") or 0)
+                    bid, ask = float(leg.get("bestBidPrice") or 0), float(leg.get("bestAskPrice") or 0)
+                    px = ltp if ltp > 0 else ((bid + ask) / 2.0 if (bid > 0 and ask > 0) else 0)
+                    if px > 0:
+                        return round(px, 2)
     except Exception:
         pass
     return None
+
 
 
 
