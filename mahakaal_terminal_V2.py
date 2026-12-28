@@ -8,7 +8,12 @@ import streamlit as st
 import streamlit.components.v1 as components
 import yfinance as yf
 from PIL import Image
+try:
 from streamlit_paste_button import paste_image_button
+    HAS_PASTE_BTN = True
+except Exception:
+    HAS_PASTE_BTN = False
+
 from journal_engine import load_journal, parse_icici_any, save_to_journal
 
 st.set_page_config(page_title="MAHAKAAL | Shakti Pro Terminal", layout="wide")
@@ -650,44 +655,43 @@ render_terminal_radar()
 
 
 
-st.markdown("<div class='mk-sec-bar sec-green'>📸 AUTO-OCR TRADE JOURNAL · SINGLE GOOGLE DRIVE MASTER SHEET</div>", unsafe_allow_html=True)
-hist_df = load_journal()
-today_d = dt.datetime.now(IST).strftime("%d-%b-%Y")
-if not hist_df.empty and "Date" in hist_df.columns:
-    today_rows = hist_df[hist_df["Date"].astype(str).str.contains(today_d)]
-    if len(today_rows) >= 2:
-        day_net = pd.to_numeric(today_rows.get("Net P&L", 0), errors="coerce").sum()
-        if day_net > 0:
-            st.markdown(f"<div class='mk-sec-bar sec-green'>✅ 2 TRADES LOGGED (+₹{day_net:,.0f} NET) — 3RD SETUP UNLOCKED UNTIL 14:30 IST</div>", unsafe_allow_html=True)
-        else:
-            st.markdown(f"<div class='mk-sec-bar sec-red'>⛔ 2 TRADES LOGGED (₹{day_net:,.0f} NET) — DAILY LOSS LOCKOUT ACTIVE</div>", unsafe_allow_html=True)
+with st.expander("📸 AUTO-OCR TRADE JOURNAL · SINGLE GOOGLE DRIVE MASTER SHEET (Click to Open)", expanded=False):
+    hist_df = load_journal()
+    today_d = dt.datetime.now(IST).strftime("%d-%b-%Y")
+    if not hist_df.empty and "Date" in hist_df.columns:
+        today_rows = hist_df[hist_df["Date"].astype(str).str.contains(today_d)]
+        if len(today_rows) >= 2:
+            day_net = pd.to_numeric(today_rows.get("Net P&L", 0), errors="coerce").sum()
+            if day_net > 0:
+                st.markdown(f"<div class='mk-sec-bar sec-green'>✅ 2 TRADES LOGGED (+₹{day_net:,.0f} NET) — 3RD SETUP UNLOCKED UNTIL 14:30 IST</div>", unsafe_allow_html=True)
+            else:
+                st.markdown(f"<div class='mk-sec-bar sec-red'>⛔ 2 TRADES LOGGED (₹{day_net:,.0f} NET) — DAILY LOSS LOCKOUT ACTIVE</div>", unsafe_allow_html=True)
 
-j1, j2, j3 = st.columns([1.1, 1.4, 0.5])
-with j1:
-    paste_res = paste_image_button("📋 Paste Tradebook (Ctrl+V)", key="paste_tb")
-with j2:
-    up_file = st.file_uploader("Upload Tradebook Screenshot / ICICI CSV / Excel", type=["png", "jpg", "jpeg", "csv", "xlsx"])
-with j3:
-    st.markdown("<div style='height:18px;'></div>", unsafe_allow_html=True)
-    if st.button("🗑️ Clear Paste", use_container_width=True):
-        st.session_state.pop("journal_img", None)
-        st.rerun()
+    j1, j2, j3 = st.columns([1.1, 1.4, 0.5])
+    with j1:
+        paste_res = paste_image_button("📋 Paste Tradebook (Ctrl+V)", key="paste_tb") if HAS_PASTE_BTN else None
+    with j2:
+        up_file = st.file_uploader("Upload Tradebook Screenshot / ICICI CSV / Excel", type=["png", "jpg", "jpeg", "csv", "xlsx"])
+    with j3:
+        if st.button("🗑️ Clear Paste", use_container_width=True):
+            st.session_state.pop("journal_img", None)
+            st.rerun()
 
-if paste_res is not None and paste_res.image_data is not None:
-    st.session_state["journal_img"] = paste_res.image_data
-if up_file is not None and up_file.name.lower().endswith((".png", ".jpg", ".jpeg")):
-    st.session_state["journal_img"] = Image.open(up_file)
-    up_file = None
+    if paste_res is not None and getattr(paste_res, "image_data", None) is not None:
+        st.session_state["journal_img"] = paste_res.image_data
+    if up_file is not None and up_file.name.lower().endswith((".png", ".jpg", ".jpeg")):
+        st.session_state["journal_img"] = Image.open(up_file)
+        up_file = None
 
-saved_img = st.session_state.get("journal_img")
-if saved_img is not None:
-    with st.expander("🖼️ Pasted Tradebook Preview (Click to Collapse)", expanded=True):
+    saved_img = st.session_state.get("journal_img")
+    if saved_img is not None:
         st.image(saved_img, use_container_width=True)
 
-parsed_df = pd.DataFrame()
-if saved_img is not None or up_file is not None:
-    with st.spinner("Reading trades & calculating P&L..."):
-        parsed_df = parse_icici_any(pil_image=saved_img, uploaded_file=up_file)
+    parsed_df = pd.DataFrame()
+    if saved_img is not None or up_file is not None:
+        with st.spinner("Reading trades & calculating P&L..."):
+            parsed_df = parse_icici_any(pil_image=saved_img, uploaded_file=up_file)
+
 
 if parsed_df.empty:
     st.info("👇 Paste/Upload ICICI Tradebook above for auto-fill, or enter/edit rows directly below and click Save:")
