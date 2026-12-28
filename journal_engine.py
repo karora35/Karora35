@@ -95,12 +95,20 @@ def parse_icici_any(pil_image=None, uploaded_file=None) -> pd.DataFrame:
             return pd.DataFrame()
         res, _ = _OCR(np.array(pil_image.convert("RGB")))
         if res:
-            items = sorted(res, key=lambda b: (round(b[0][0][1] / 22), b[0][0][0]))
-            text = " ".join([it[1] for it in items])
-            pat = re.compile(r"(OPT-[A-Z0-9-]+).*?(\d{1,2}-[A-Za-z]{3}-\d{4})\s+(Buy|Sell)\s+(\d+)\s+(?:[\d,.]+\s+)?([\d,.]+)", re.I)
-            for m in pat.finditer(text):
-                legs.append({
-                    "contract": m.group(1).upper(), "date": m.group(2), "side": m.group(3).upper(),
-                    "qty": int(m.group(4)), "price": float(m.group(5).replace(",", "")), "brok": 20.0,
-                })
+            rows_by_y = {}
+            for box, txt, _ in res:
+                yc = sum(pt[1] for pt in box) / 4.0
+                xc = box[0][0]
+                bucket = next((k for k in rows_by_y if abs(k - yc) < 22), yc)
+                rows_by_y.setdefault(bucket, []).append((xc, txt.strip()))
+            for yc in sorted(rows_by_y):
+                line = " ".join(t for _, t in sorted(rows_by_y[yc], key=lambda z: z[0]))
+                m_c = re.search(r"(OPT-[A-Z0-9-]+)", line, re.I)
+                m_d = re.search(r"(\d{1,2}-[A-Za-z]{3}-\d{4})", line)
+                m_s = re.search(r"\b(Buy|Sell)\s+(\d+)\s+(?:[\d,.]+\s+)?([\d,.]+)", line, re.I)
+                if m_c and m_d and m_s:
+                    legs.append({
+                        "contract": m_c.group(1).upper(), "date": m_d.group(1), "side": m_s.group(1).upper(),
+                        "qty": int(m_s.group(2)), "price": float(m_s.group(3).replace(",", "")), "brok": 20.0,
+                    })
     return _pair_legs(legs)
