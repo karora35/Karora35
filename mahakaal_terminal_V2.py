@@ -119,11 +119,12 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
     base_filters = [
         {"left": "exchange", "operation": "equal", "right": "NSE"},
         {"left": "type", "operation": "equal", "right": "stock"},
-        {"left": "is_optionable", "operation": "equal", "right": True},
         {"left": "close", "operation": "in_range", "right": list((80, 15000))},
         {"left": "volume", "operation": "greater", "right": 1000000},
+        {"left": "market_cap_basic", "operation": "greater", "right": 150000000000},
         {"left": "change", "operation": "in_range", "right": list((-20, 20))},
     ]
+
 
     gainers, losers = [], []
     try:
