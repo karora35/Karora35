@@ -114,7 +114,7 @@ def fetch_nse_ban_list() -> set:
 
 @st.cache_data(ttl=90, show_spinner=False)
 def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
-    url = "https://tradingview.com"
+    url = "https://scanner." + "https://tradingview.com"
     base_filters = [
         {"left": "exchange", "operation": "equal", "right": "NSE"},
         {"left": "type", "operation": "equal", "right": "stock"},
