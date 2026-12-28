@@ -354,6 +354,12 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             iv_est, f50 = max(23.0, min(42.0, rb_pct * 32.0)), round(rb_lo + rng1 * 0.50, 2)
             rest_df = day_df.iloc[idx + 1:]
             age_min = int((last_bar.name - curr_bar.name).total_seconds() // 60)
+            if rest_df.empty:
+                max_fav_pct = 0.0
+            else:
+                fav_px = float(rest_df["High"].max()) if bull else float(rest_df["Low"].min())
+                max_fav_pct = round((((fav_px - spot) / spot) * 100.0) if bull else (((spot - fav_px) / spot) * 100.0), 2)
+
             orb_30 = day_df.between_time("09:15", "09:44")
             orb_hi = float(orb_30["High"].max()) if not orb_30.empty else rb_hi
             orb_lo = float(orb_30["Low"].min()) if not orb_30.empty else rb_lo
@@ -377,7 +383,7 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
                 d1 = max(1.0, round(abs(t1_s - spot) * 0.5, 1))
                 d2 = max(d1 + 1.5, round(abs(t2_s - spot) * 0.55, 1))
                 sl_d = max(1.0, round(abs(spot - f50) * 0.5, 1))
-                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Trend": stk_trend, "Mode": "OPT BUY " + conf_pill, "Side": f"BUY {int(atm) if atm.is_integer() else atm} {opt_t}", "Strike": atm, "OptType": opt_t, "Entry": prem, "OptT1": round(prem + d1, 1), "OptT2": round(prem + d2, 1), "OptSL": round(max(1.0, prem - sl_d), 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, f50, t1_s, t2_s, bull)}
+                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Trend": stk_trend, "Mode": "OPT BUY " + conf_pill, "Side": f"BUY {int(atm) if atm.is_integer() else atm} {opt_t}", "Strike": atm, "OptType": opt_t, "Entry": prem, "OptT1": round(prem + d1, 1), "OptT2": round(prem + d2, 1), "OptSL": round(max(1.0, prem - sl_d), 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}","RB": f"{rb_lo}-{rb_hi}", "Max%": max_fav_pct, "Outcome": eval_replay_outcome(rest_df, f50, t1_s, t2_s, bull)} 
             elif not is_scalp:
                 opt_t = "PE" if bull else "CE"
                 strike = math.floor((rb_lo - rng1) / step) * step if bull else math.ceil((rb_hi + rng1) / step) * step
@@ -387,7 +393,7 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
                 d1 = max(1.0, round(abs(t1_s - spot) * 0.28, 1))
                 d2 = max(d1 + 1.0, round(abs(t2_s - spot) * 0.28, 1))
                 sl_d = max(1.5, round(abs(spot - (rb_lo if bull else rb_hi)) * 0.3, 1))
-                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Trend": stk_trend, "Mode": ("7B SELL " if is_7b_sell else "SAFE SELL ") + conf_pill, "Side": f"SELL {int(strike) if strike.is_integer() else strike} {opt_t}", "Strike": strike, "OptType": opt_t, "Entry": prem, "OptT1": round(max(0.2, min(prem * 0.55, prem - d1)), 1), "OptT2": round(max(0.05, min(prem * 0.25, prem * 0.55 - 0.3)), 1), "OptSL": round(prem + sl_d, 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_lo if bull else rb_hi, "RB": f"{rb_lo}-{rb_hi}", "Outcome": eval_replay_outcome(rest_df, rb_lo if bull else rb_hi, t1_s, t2_s, bull)}
+                latest_rows[sym] = {"TS": curr_bar.name, "Time": curr_bar.name.strftime(t_fmt), "AgeMin": age_min, "Sess": sess, "Symbol": sym + gl_tag, "RawSym": sym, "Trend": stk_trend, "Mode": ("7B SELL " if is_7b_sell else "SAFE SELL ") + conf_pill, "Side": f"SELL {int(strike) if strike.is_integer() else strike} {opt_t}", "Strike": strike, "OptType": opt_t, "Entry": prem, "OptT1": round(max(0.2, min(prem * 0.55, prem - d1)), 1), "OptT2": round(max(0.05, min(prem * 0.25, prem * 0.55 - 0.3)), 1), "OptSL": round(prem + sl_d, 1), "Spot": round(last_spot, 2), "Chg%": round(final_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": rb_lo if bull else rb_hi, "RB": f"{rb_lo}-{rb_hi}", "RB": f"{rb_lo}-{rb_hi}", "Max%": max_fav_pct, "Outcome": eval_replay_outcome(rest_df, rb_lo if bull else rb_hi, t1_s, t2_s, bull)}
 
     rows = sorted(latest_rows.values(), key=lambda x: x["TS"], reverse=True)
     for r in rows[:8]:
@@ -471,6 +477,9 @@ def scan_indices_slim(replay_date: dt.date | None = None, use_vwap: bool = True)
                 d2_i = max(d1_i + 2.0, round(abs(t2_s - spot) * 0.55, 1))
                 sl_i = round(max(5.0, prem - abs(spot - f50) * 0.5), 1)
                 age_m = int((last_b.name - cb.name).total_seconds() // 60)
+                r_idx_df = day_df.iloc[idx + 1:]
+                f_idx_px = float(r_idx_df["High"].max()) if bull else (float(r_idx_df["Low"].min()) if not r_idx_df.empty else spot)
+                idx_max_pct = round(((((f_idx_px - spot) / spot) * 100.0) if bull else (((spot - f_idx_px) / spot) * 100.0)) if not r_idx_df.empty else 0.0, 2)
                 out_lbl = eval_replay_outcome(day_df.iloc[idx + 1:], f50, t1_s, t2_s, bull) if is_replay else ("FRESH" if age_m <= 25 else f"{age_m}m ago")
                 triggered = {"TS": cb.name, "Time": cb.name.strftime(t_fmt), "AgeMin": age_m, "Sess": sess, "Symbol": name, "RawSym": name, "Trend": idx_trend, "Mode": "IDX BUY", "Side": f"BUY {atm} {opt_t}", "Strike": float(atm), "OptType": opt_t, "Entry": prem, "OptT1": round(prem + d1_i, 1), "OptT2": round(prem + d2_i, 1), "OptSL": sl_i, "Spot": round(last_spot, 2), "Chg%": round(idx_chg, 2), "SpotT1": t1_s, "SpotT2": t2_s, "SpotSL": f50, "RB": f"{rb_lo}-{rb_hi}", "Outcome": out_lbl, "Active": True}
                 break
