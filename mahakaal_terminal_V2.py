@@ -95,6 +95,25 @@ EST_LOT_SIZE = {
     "MCX": 200, "DIXON": 50, "PFC": 1300, "RECLTD": 1275, "TATAPOWER": 1350, "IOC": 4875, "GAIL": 2250,
     "FEDERALBNK": 5000, "LICHSGFIN": 1000, "NIFTY": 75, "BANKNIFTY": 30, "SENSEX": 20, "COFORGE": 375, "OBEROIRLTY": 350,
 }
+NSE_FNO_EXTRA = {
+    "ABCAPITAL", "ABFRL", "ACC", "ALKEM", "AMBUJACEM", "ANGELONE", "APLAPOLLO", "ASHOKLEY",
+    "ASTRAL", "ATGL", "BANDHANBNK", "BERGEPAINT", "BHARATFORG", "BHARTIARTL", "BIOCON",
+    "BOSCHLTD", "BRITANNIA", "CAMS", "CHAMBLFERT", "COLPAL", "CONCOR", "CROMPTON", "CUB",
+    "CYIENT", "DABUR", "DALBHARAT", "DEEPAKNTR", "DELHIVERY", "DMART", "ESCORTS", "EXIDEIND",
+    "FORTIS", "GLENMARK", "GMRAIRPORT", "GNFC", "GODREJCP", "GRANULES", "GRASIM", "GUJGASLTD",
+    "HFCL", "HINDUNILVR", "HINDZINC", "HUDCO", "ICICIGI", "IDEA", "IDFC", "IEX", "IGL",
+    "IIFL", "INDHOTEL", "INDUSTOWER", "IRB", "IRCTC", "IRFC", "ITC", "JINDALSTEL", "JKCEMENT",
+    "JSL", "JSWENERGY", "JUBLFOOD", "KALYANKJIL", "KEI", "KPITTECH", "LTF", "LTIM", "MANAPPURAM",
+    "MANKIND", "MARICO", "MAXHEALTH", "MFSL", "MGL", "MOTHERSON", "MRF", "NAUKRI", "NAVINFLUOR",
+    "NCC", "NESTLEIND", "NHPC", "NMDC", "NYKAA", "OIL", "PAGEIND", "PATANJALI", "PAYTM",
+    "PEL", "PETRONET", "PIDILITIND", "PNBHOUSING", "POLICYBZR", "POONAWALLA", "PRESTIGE",
+    "PVRINOX", "RAMCOCEM", "RBLBANK", "SBICARD", "SHREECEM", "SJVN", "SOLARINDS", "SONACOMS",
+    "STARHEALTH", "SUPREMEIND", "SYNGENE", "TATACHEM", "TATACOMM", "TATACONSUM", "TATAELXSI",
+    "TATATECH", "TIINDIA", "TORNTPOWER", "TORNTPHARM", "UBL", "ULTRACEMCO", "UNIONBANK",
+    "UNITDSPR", "UPL", "VBL", "YESBANK", "ZOMATO"
+}
+FNO_ALLOWED = set(NSE_UNIVERSE) | set(EST_LOT_SIZE.keys()) | NSE_FNO_EXTRA
+
 INDEX_UNIVERSE = {
     "NIFTY": {"ticker": "^NSEI", "step": 50.0, "lot": 75},
     "BANKNIFTY": {"ticker": "^NSEBANK", "step": 100.0, "lot": 30},
@@ -134,7 +153,7 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
             if r.status_code == 200:
                 for item in r.json().get("data", []):
                     sym = str(item.get("d", [""])[0]).strip().upper()
-                    if sym and sym.isalpha() and sym not in NSE_UNIVERSE and sym not in bucket:
+                    if sym and sym in FNO_ALLOWED and sym not in NSE_UNIVERSE and sym not in bucket:
                         bucket.append(sym)
                     if len(bucket) >= 7:
                         break
