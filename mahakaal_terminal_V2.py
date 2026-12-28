@@ -152,11 +152,12 @@ def fetch_live_fno_symbols() -> set:
 @st.cache_data(ttl=90, show_spinner=False)
 def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
     url = "".join(["https://scanner.", "tradingview", ".com/india/scan"])
+    live_fno = fetch_live_fno_symbols()
 
     base_filters = [
         {"left": "exchange", "operation": "equal", "right": "NSE"},
         {"left": "type", "operation": "equal", "right": "stock"},
-        {"left": "close", "operation": "in_range", "right": list((80, 15000))},
+        {"left": "close", "operation": "in_range", "right": list((15, 15000))},
         {"left": "volume", "operation": "greater", "right": 1000000},
         {"left": "market_cap_basic", "operation": "greater", "right": 150000000000},
         {"left": "change", "operation": "in_range", "right": list((-20, 20))},
@@ -171,7 +172,7 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
             if r.status_code == 200:
                 for item in r.json().get("data", []):
                     sym = str(item.get("d", [""])[0]).strip().upper()
-                    if sym and sym in FNO_ALLOWED and sym not in NSE_UNIVERSE and sym not in bucket:
+                    if sym and sym in live_fno and sym not in NSE_UNIVERSE and sym not in bucket:
                         bucket.append(sym)
                     if len(bucket) >= 7:
                         break
