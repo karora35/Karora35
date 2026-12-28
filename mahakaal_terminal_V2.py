@@ -8,7 +8,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 import yfinance as yf
 from PIL import Image
-try:
+try
 from streamlit_paste_button import paste_image_button
     HAS_PASTE_BTN = True
 except Exception:
