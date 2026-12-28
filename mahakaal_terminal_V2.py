@@ -650,6 +650,19 @@ def render_terminal_radar():
     vw_lbl = "VWAP ON" if use_vwap else "VWAP OFF"
     dt_badge = f" · REPLAY: {replay_dt}" if replay_on else f" · LIVE {now_ist.strftime('%H:%M:%S')} IST"
     st.markdown(f"<div class='mk-sec-bar sec-green'>📊 RADAR TABLE ({vw_lbl} · {len(all_table_rows)}/{len(all_syms)} SCANNED{dt_badge})</div>", unsafe_allow_html=True)
+    mkt_up = "UPTREND" in mkt_lbl
+    mkt_dn = "DOWNTREND" in mkt_lbl
+    for r in all_table_rows:
+        is_bull_trade = ("BUY" in r["Side"] and "CE" in r["Side"]) or ("SELL" in r["Side"] and "PE" in r["Side"])
+        c1_orb = "✅ 6B+ORB" in str(r.get("Mode", ""))
+        c2_trd = ("UP" in r.get("Trend", "")) if is_bull_trade else ("DOWN" in r.get("Trend", ""))
+        c3_mkt = (not mkt_dn) if is_bull_trade else (not mkt_up)
+        c4_opn = r.get("Outcome") in ("OPEN", "FRESH") or "m ago" in str(r.get("Outcome", ""))
+        r["Gate"] = "<span class='mk-pill p-green'>✅ GO</span>" if (c1_orb and c2_trd and c3_mkt and c4_opn) else "<span class='mk-pill p-red'>⛔ SKIP</span>"
+
+    
+    
+    
     if all_table_rows:
         pick_opts = ["— Select Signal to Auto-Fill Calculator —"] + [f"{r['Time']} · {r['RawSym']} · {r['Side']} @ ₹{r['Entry']}" for r in all_table_rows]
         ld1, ld2, _ = st.columns([2.2, 0.9, 2.9])
@@ -684,15 +697,7 @@ def render_terminal_radar():
         st.caption(f"Waiting for 3/3 breakout · Scanned {len(all_syms)} stocks{dt_badge}")
 
 render_terminal_radar()
-mkt_up = "UPTREND" in mkt_lbl
-mkt_dn = "DOWNTREND" in mkt_lbl
-for r in all_table_rows:
-        is_bull_trade = ("BUY" in r["Side"] and "CE" in r["Side"]) or ("SELL" in r["Side"] and "PE" in r["Side"])
-        c1_orb = "✅ 6B+ORB" in str(r.get("Mode", ""))
-        c2_trd = ("UP" in r.get("Trend", "")) if is_bull_trade else ("DOWN" in r.get("Trend", ""))
-        c3_mkt = (not mkt_dn) if is_bull_trade else (not mkt_up)
-        c4_opn = r.get("Outcome") in ("OPEN", "FRESH") or "m ago" in str(r.get("Outcome", ""))
-        r["Gate"] = "<span class='mk-pill p-green'>✅ GO</span>" if (c1_orb and c2_trd and c3_mkt and c4_opn) else "<span class='mk-pill p-red'>⛔ SKIP</span>"
+
 
 
 
