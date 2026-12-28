@@ -665,7 +665,7 @@ def render_terminal_radar():
                 st.session_state["calc_orig_entry"] = float(sel_r["Entry"])
                 st.session_state["calc_label"] = f"{sel_r['RawSym']} {sel_r['Time']}"
                 st.rerun()
-                disp_cols = ["Time", "Outcome", "Sess", "Symbol", "Gate", "Trend", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
+        disp_cols = ["Time", "Outcome", "Sess", "Symbol", "Gate", "Trend", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
         df_disp = pd.DataFrame(all_table_rows)[disp_cols].copy()
         df_disp["Entry"] = df_disp["Entry"].map(lambda v: f"~EST ₹{v:.1f}")
         for col_n in ["OptT1", "OptT2", "OptSL"]:
