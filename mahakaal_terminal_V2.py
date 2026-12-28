@@ -686,7 +686,7 @@ def render_terminal_radar():
 render_terminal_radar()
 mkt_up = "UPTREND" in mkt_lbl
 mkt_dn = "DOWNTREND" in mkt_lbl
-    for r in all_table_rows:
+for r in all_table_rows:
         is_bull_trade = ("BUY" in r["Side"] and "CE" in r["Side"]) or ("SELL" in r["Side"] and "PE" in r["Side"])
         c1_orb = "✅ 6B+ORB" in str(r.get("Mode", ""))
         c2_trd = ("UP" in r.get("Trend", "")) if is_bull_trade else ("DOWN" in r.get("Trend", ""))
