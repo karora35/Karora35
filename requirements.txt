@@ -7,6 +7,8 @@ easyocr
 streamlit-paste-button
 gspread
 google-auth
+opencv-python-headless
 rapidocr-onnxruntime
 onnxruntime
+
 
