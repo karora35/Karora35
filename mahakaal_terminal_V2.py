@@ -207,27 +207,44 @@ def fetch_nse_batch(symbols: tuple, period: str = "5d") -> dict:
 
 @st.cache_data(ttl=25, show_spinner=False)
 def fetch_real_option_ltp(sym: str, strike: float, opt_type: str) -> float | None:
-    hdrs = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+    hdrs = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept": "application/json",
+        "Referer": "https://groww.in",
+    }
     idx_map = {"NIFTY": "nifty", "BANKNIFTY": "bank-nifty", "SENSEX": "sensex"}
-    slug = idx_map.get(sym.upper(), sym.lower().replace("&", "-"))
+    clean = sym.replace(".NS", "").upper().strip()
+    slug = idx_map.get(clean, clean.lower().replace("&", "-"))
     api_path = "/v1/api/option_chain_service/v1/option_chain"
-    gw_url = f"https://groww.in{api_path}/indices/{slug}" if sym.upper() in idx_map else f"https://groww.in{api_path}/derivatives/{slug}"
+    base_url = f"https://groww.in{api_path}/indices/{slug}" if clean in idx_map else f"https://groww.in{api_path}/derivatives/{slug}"
     try:
-        r = requests.get(gw_url, headers=hdrs, timeout=4)
-        if r.status_code == 200:
-            chains = r.json().get("optionChain", {}).get("optionChains", []) or r.json().get("optionChains", [])
-            for row in chains:
-                sp = float(row.get("strikePrice", 0))
-                if sp >= 10000:
-                    sp = sp / 100.0
-                if abs(sp - float(strike)) < 0.05:
-                    leg = row.get("callOption" if opt_type == "CE" else "putOption") or {}
-                    ltp = float(leg.get("ltp", 0))
-                    if ltp > 0:
-                        return round(ltp, 2)
+        r = requests.get(base_url, headers=hdrs, timeout=4)
+        if r.status_code != 200:
+            return None
+        data = r.json()
+        expiries = data.get("optionChain", {}).get("expiryDetailsDto", {}).get("expiryDates", [])
+        today_s = dt.datetime.now(IST).strftime("%Y-%m-%d")
+        valid_exps = [e for e in expiries if e > today_s]
+        if valid_exps:
+            r2 = requests.get(f"{base_url}?expiry={valid_exps[0]}", headers=hdrs, timeout=4)
+            if r2.status_code == 200:
+                data = r2.json()
+        chains = data.get("optionChain", {}).get("optionChains", []) or data.get("optionChains", [])
+        for row in chains:
+            sp = float(row.get("strikePrice", 0))
+            if sp >= 10000:
+                sp = sp / 100.0
+            if abs(sp - float(strike)) < 0.05:
+                leg = row.get("callOption" if opt_type == "CE" else "putOption") or {}
+                ltp = float(leg.get("ltp") or 0)
+                bid, ask = float(leg.get("bestBidPrice") or 0), float(leg.get("bestAskPrice") or 0)
+                px = ltp if ltp > 0 else ((bid + ask) / 2.0 if (bid > 0 and ask > 0) else 0)
+                if px > 0:
+                    return round(px, 2)
     except Exception:
         pass
     return None
+
 
 
 
@@ -332,9 +349,6 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             vw_s = (spot < vwap * 0.9995) if use_vwap else True
             bull = bool(spot > rb_hi and spot > ema5 and st_dir == 1 and spot > s200_h and spot > sma30 and vw_b)
             bear = bool(spot < rb_lo and spot < ema5 and st_dir == -1 and spot < s200_l and spot < sma30 and vw_s)
-            if not is_replay:
-                bull = bull and bool(last_spot > rb_hi and last_spot > last_ema5 and last_st == 1 and last_spot > last_s200_h and last_spot > last_sma30)
-                bear = bear and bool(last_spot < rb_lo and last_spot < last_ema5 and last_st == -1 and last_spot < last_s200_l and last_spot < last_sma30)
             if (not bull and not bear) or (sym in latest_rows):
                 continue
             step, atm = get_strike_step(spot), round(spot / get_strike_step(spot)) * get_strike_step(spot)
