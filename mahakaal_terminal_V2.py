@@ -118,22 +118,16 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
     base_filters = [
         {"left": "exchange", "operation": "equal", "right": "NSE"},
         {"left": "type", "operation": "equal", "right": "stock"},
-        {"left": "close", "operation": "in_range", "right": [50, 25000]},
-        {"left": "volume", "operation": "greater", "right": 500000},
-        {"left": "change", "operation": "in_range", "right": [-20, 20]},
+        {"left": "close", "operation": "in_range", "right": list((80, 15000))},
+        {"left": "volume", "operation": "greater", "right": 1000000},
+        {"left": "market_cap_basic", "operation": "greater", "right": 50000000000},
+        {"left": "change", "operation": "in_range", "right": list((-20, 20))},
     ]
     gainers, losers = [], []
     try:
         for sort_dir, bucket in [("desc", gainers), ("asc", losers)]:
-            payload = {
-                "filter": base_filters,
-                "options": {"lang": "en"},
-                "columns": ["name", "close", "change"],
-                "sort": {"sortBy": "change", "sortOrder": sort_dir},
-                "range": list((0, 25)),
-
-            }
-            r = requests.post(url, json=payload, timeout=5)
+            payload = {"filter": base_filters, "options": {"lang": "en"}, "columns": ["name", "close", "change"], "sort": {"sortBy": "change", "sortOrder": sort_dir}, "range": list((0, 30))}
+            r = requests.post(url, json=payload, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
             if r.status_code == 200:
                 for item in r.json().get("data", []):
                     sym = str(item.get("d", [""])[0]).strip().upper()
@@ -144,6 +138,7 @@ def fetch_top_gainers_losers_10() -> tuple[list[str], set[str], set[str]]:
         return list(dict.fromkeys(gainers + losers)), set(gainers), set(losers)
     except Exception:
         return [], set(), set()
+
 
 
 
