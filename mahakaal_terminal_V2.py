@@ -366,9 +366,14 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             conf_pill = "<span class='mk-pill p-green'>✅ 6B+ORB</span>" if is_6b_conf else "<span class='mk-pill p-amber'>⚡ EARLY</span>"
 
 
+            today_d = dt.datetime.now(IST).date()
+            exp_dt = dt.date(2026, 12, 29) if today_d < dt.date(2026, 12, 29) else dt.date(2027, 1, 25)
+            dte_real = float(max(1.2, (exp_dt - today_d).days))
+
+
             if not is_7b_sell and rb_pct >= 0.45 and abs(day_chg) >= 1.05 and iv_est <= 34.0:
                 opt_t = "CE" if bull else "PE"
-                prem = est_option_prem(spot, atm, opt_t, iv_est)
+                prem = est_option_prem(spot, atm, opt_t, iv_est, dte_days=dte_real)
                 t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
                 t2_s = round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2)
                 d1 = max(1.0, round(abs(t1_s - spot) * 0.5, 1))
@@ -378,7 +383,7 @@ def scan_nse_terminal(batch_map: dict, replay_date: dt.date | None = None, low_m
             elif not is_scalp:
                 opt_t = "PE" if bull else "CE"
                 strike = math.floor((rb_lo - rng1) / step) * step if bull else math.ceil((rb_hi + rng1) / step) * step
-                prem = max(1.0, est_option_prem(spot, strike, opt_t, iv_est, dte_days=6.0))
+                prem = max(1.0, est_option_prem(spot, strike, opt_t, iv_est, dte_days=dte_real))
                 t1_s = round(rb_hi + rng1, 2) if bull else round(rb_lo - rng1, 2)
                 t2_s = round(rb_hi + 2 * rng1, 2) if bull else round(rb_lo - 2 * rng1, 2)
                 d1 = max(1.0, round(abs(t1_s - spot) * 0.28, 1))
@@ -573,8 +578,18 @@ with c6:
 with c7:
     pts_be, pts_tgt, pts_sl = round(1000.0 / lot_sz, 2), round(2500.0 / lot_sz, 2), round(1500.0 / lot_sz, 2)
     t1_v, t2_v, sl_v = st.session_state.get("calc_t1"), st.session_state.get("calc_t2"), st.session_state.get("calc_sl")
-    if t1_v and sl_v:
-        be_px, t1_px, t2_px, sl_px, tag_c = round((actual_entry + t1_v) / 2.0, 2), t1_v, t2_v, sl_v, st.session_state.get("calc_label", "Loaded")
+        if t1_v and sl_v:
+        orig_e = float(st.session_state.get("calc_orig_entry", actual_entry))
+        if calc_side == "Option Buy":
+            t1_px = round(actual_entry + max(0.5, t1_v - orig_e), 2)
+            t2_px = round(actual_entry + max(1.0, t2_v - orig_e), 2)
+            sl_px = round(max(0.05, actual_entry - min(pts_sl, max(0.5, orig_e - sl_v))), 2)
+        else:
+            t1_px = round(max(0.05, actual_entry * 0.50), 2)
+            t2_px = round(max(0.05, actual_entry * 0.20), 2)
+            sl_px = round(actual_entry + min(pts_sl, max(0.5, sl_v - orig_e)), 2)
+        be_px, tag_c = round((actual_entry + t1_px) / 2.0, 2), st.session_state.get("calc_label", "Loaded")
+
     elif calc_side == "Option Buy":
         be_px, t1_px, t2_px, sl_px, tag_c = round(actual_entry + pts_be, 2), round(actual_entry + pts_tgt, 2), round(actual_entry + pts_tgt * 1.5, 2), round(max(0.05, actual_entry - pts_sl), 2), "₹-Rule"
     else:
@@ -647,12 +662,15 @@ def render_terminal_radar():
                 st.session_state["calc_lot"] = EST_LOT_SIZE.get(sel_r["RawSym"], 325)
                 st.session_state["calc_mode"] = "Option Sell" if "SELL" in sel_r["Side"] else "Option Buy"
                 st.session_state["calc_entry"], st.session_state["calc_t1"], st.session_state["calc_t2"], st.session_state["calc_sl"] = float(sel_r["Entry"]), float(sel_r["OptT1"]), float(sel_r["OptT2"]), float(sel_r["OptSL"])
+                st.session_state["calc_orig_entry"] = float(sel_r["Entry"])
                 st.session_state["calc_label"] = f"{sel_r['RawSym']} {sel_r['Time']}"
                 st.rerun()
         disp_cols = ["Time", "Outcome", "Sess", "Symbol", "Trend", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
-        df_disp = pd.DataFrame(all_table_rows)[disp_cols].copy()
-        for col_n in ["Entry", "OptT1", "OptT2", "OptSL"]:
+        df_disp = pd.DataFrame(all_table_rows)[disp_cols].copy() 
+        df_disp["Entry"] = df_disp["Entry"].map(lambda v: f"~EST ₹{v:.1f}")
+        for col_n in ["OptT1", "OptT2", "OptSL"]:
             df_disp[col_n] = df_disp[col_n].map(lambda v: f"₹{v:.1f}")
+
         df_disp["Chg%"] = df_disp["Chg%"].map(lambda v: f"{v:+.2f}%")
         tbl_html = df_disp.to_html(classes="mk-tbl", index=False, escape=False)
         rows_html = tbl_html.split("<tr>")
