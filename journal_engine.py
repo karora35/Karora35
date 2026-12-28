@@ -14,6 +14,7 @@ COLS = [
     "Date", "Symbol", "Contract", "Qty", "Sell Price",
     "Buy Price", "Points", "Gross P&L", "Brokerage", "Net P&L", "Status"
 ]
+ICICI_SYM_MAP = {"NIITEC": "COFORGE", "SHRTRA": "SHRIRAMFIN"}
 
 def _get_sheet():
     info = dict(st.secrets["gcp_service_account"])
@@ -37,25 +38,31 @@ def save_to_journal(df: pd.DataFrame):
     ws.append_rows(out.astype(str).values.tolist(), value_input_option="USER_ENTERED")
 
 def _pair_legs(legs: list) -> pd.DataFrame:
-    buys = [x for x in legs if x["side"] == "BUY"]
-    sells = [x for x in legs if x["side"] == "SELL"]
+    grouped = {}
+    for x in legs:
+        key = (x["date"], x["contract"])
+        grouped.setdefault(key, {"BUY": [], "SELL": []})[x["side"]].append(x)
     paired = []
-    for b, s in zip(buys, sells):
-        qty = min(b["qty"], s["qty"])
-        pts = round(s["price"] - b["price"], 2)
-        gross = round(pts * qty, 2)
-        tot_b = b["brok"] + s["brok"]
-        brok = round(tot_b if tot_b > 0 else 40.0, 2)
-        net = round(gross - brok, 2)
-        c = b["contract"]
-        sym = c.split("-")[1] if "-" in c else c.split()[0]
-        paired.append({
-            "Date": b["date"], "Symbol": sym, "Contract": c, "Qty": qty,
-            "Buy Price": b["price"], "Sell Price": s["price"], "Points": pts,
-            "Gross P&L": gross, "Brokerage": brok, "Net P&L": net,
-            "Status": "WIN" if net > 0 else "LOSS",
-        })
+    for (dt_s, c), sides in grouped.items():
+        for b, s in zip(sides["BUY"], sides["SELL"]):
+            qty = min(b["qty"], s["qty"])
+            pts = round(s["price"] - b["price"], 2)
+            gross = round(pts * qty, 2)
+            tot_b = b["brok"] + s["brok"]
+            brok = round(tot_b if tot_b > 0 else 40.0, 2)
+            net = round(gross - brok, 2)
+            raw_sym = c.split("-")[1] if "-" in c else c.split()[0]
+            sym = ICICI_SYM_MAP.get(raw_sym, raw_sym)
+            paired.append({
+                "Date": dt_s, "Symbol": sym, "Contract": c, "Qty": qty,
+                "Buy Price": b["price"], "Sell Price": s["price"], "Points": pts,
+                "Gross P&L": gross, "Brokerage": brok, "Net P&L": net,
+                "Status": "WIN" if net > 0 else "LOSS",
+            })
     return pd.DataFrame(paired)
+
+
+
 
 def parse_icici_any(pil_image=None, uploaded_file=None) -> pd.DataFrame:
     legs = []
@@ -82,14 +89,18 @@ def parse_icici_any(pil_image=None, uploaded_file=None) -> pd.DataFrame:
                 legs.append({"date": date_s, "contract": contract.strip(), "side": side, "qty": qty, "price": price, "brok": brok})
         return _pair_legs(legs)
 
-    if pil_image is not None and _OCR is not None:
+    if pil_image is not None:
+        if _OCR is None:
+            st.warning("⚠️ Add `rapidocr-onnxruntime` to `requirements.txt` for screenshot OCR, or upload ICICI CSV/Excel.")
+            return pd.DataFrame()
         res, _ = _OCR(np.array(pil_image.convert("RGB")))
         if res:
-            text = " ".join([item[1] for item in res])
-            pat = re.compile(r"(OPT-[A-Z0-9-]+).*?(\d{1,2}-[A-Za-z]{3}-\d{4}).*?(Buy|Sell)\s+(\d+)\s+[\d,.]+\s+([\d,.]+)", re.I)
+            items = sorted(res, key=lambda b: (round(b[0][0][1] / 22), b[0][0][0]))
+            text = " ".join([it[1] for it in items])
+            pat = re.compile(r"(OPT-[A-Z0-9-]+).*?(\d{1,2}-[A-Za-z]{3}-\d{4})\s+(Buy|Sell)\s+(\d+)\s+(?:[\d,.]+\s+)?([\d,.]+)", re.I)
             for m in pat.finditer(text):
                 legs.append({
                     "contract": m.group(1).upper(), "date": m.group(2), "side": m.group(3).upper(),
-                    "qty": int(m.group(4)), "price": float(m.group(5).replace(",", "")), "brok": 0.0,
+                    "qty": int(m.group(4)), "price": float(m.group(5).replace(",", "")), "brok": 20.0,
                 })
     return _pair_legs(legs)
