@@ -665,25 +665,34 @@ def render_terminal_radar():
                 st.session_state["calc_orig_entry"] = float(sel_r["Entry"])
                 st.session_state["calc_label"] = f"{sel_r['RawSym']} {sel_r['Time']}"
                 st.rerun()
-        disp_cols = ["Time", "Outcome", "Sess", "Symbol", "Trend", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
-        df_disp = pd.DataFrame(all_table_rows)[disp_cols].copy() 
+                disp_cols = ["Time", "Outcome", "Sess", "Symbol", "Gate", "Trend", "Mode", "Side", "Entry", "OptT1", "OptT2", "OptSL", "Spot", "Chg%", "SpotT1", "SpotT2", "SpotSL", "RB"]
+        df_disp = pd.DataFrame(all_table_rows)[disp_cols].copy()
         df_disp["Entry"] = df_disp["Entry"].map(lambda v: f"~EST ₹{v:.1f}")
         for col_n in ["OptT1", "OptT2", "OptSL"]:
             df_disp[col_n] = df_disp[col_n].map(lambda v: f"₹{v:.1f}")
-
         df_disp["Chg%"] = df_disp["Chg%"].map(lambda v: f"{v:+.2f}%")
         tbl_html = df_disp.to_html(classes="mk-tbl", index=False, escape=False)
         rows_html = tbl_html.split("<tr>")
         tbl_html = rows_html[0] + "".join(
-            ("<tr style='background:rgba(16,185,129,0.12);'>" + r) if "✅ 6B+ORB" in r else ("<tr>" + r)
+            ("<tr style='background:rgba(16,185,129,0.16);'>" + r) if "✅ GO" in r else ("<tr>" + r)
             for r in rows_html[1:]
         )
         st.markdown(f"<div class='mk-tbl-wrap'>{tbl_html}</div>", unsafe_allow_html=True)
+
 
     else:
         st.caption(f"Waiting for 3/3 breakout · Scanned {len(all_syms)} stocks{dt_badge}")
 
 render_terminal_radar()
+    mkt_up = "UPTREND" in mkt_lbl
+    mkt_dn = "DOWNTREND" in mkt_lbl
+    for r in all_table_rows:
+        is_bull_trade = ("BUY" in r["Side"] and "CE" in r["Side"]) or ("SELL" in r["Side"] and "PE" in r["Side"])
+        c1_orb = "✅ 6B+ORB" in str(r.get("Mode", ""))
+        c2_trd = ("UP" in r.get("Trend", "")) if is_bull_trade else ("DOWN" in r.get("Trend", ""))
+        c3_mkt = (not mkt_dn) if is_bull_trade else (not mkt_up)
+        c4_opn = r.get("Outcome") in ("OPEN", "FRESH") or "m ago" in str(r.get("Outcome", ""))
+        r["Gate"] = "<span class='mk-pill p-green'>✅ GO</span>" if (c1_orb and c2_trd and c3_mkt and c4_opn) else "<span class='mk-pill p-red'>⛔ SKIP</span>"
 
 
 
