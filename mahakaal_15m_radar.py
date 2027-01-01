@@ -19,8 +19,10 @@ CORE_FNO_FALLBACK = {
     "BHEL": 2625, "RECLTD": 1000, "PETRONET": 3000, "CROMPTON": 1800, "DATAPATTNS": 150,
     "FORCEMOT": 100, "PATANJALI": 300, "SWIGGY": 1250, "TRENT": 100, "HAL": 150,
     "BEL": 2850, "MAZDOCK": 175, "POLYCAB": 125, "TIINDIA": 150, "INDIGO": 150,
+    "M&M": 175, "MARUTI": 50, "TITAN": 175, "ASIANPAINT": 200, "ULTRACEMCO": 50,
+    "JSWSTEEL": 675, "HINDALCO": 1400, "NTPC": 1500, "POWERGRID": 1800, "ONGC": 2250,
+    "COALINDIA": 1350, "ADANIENT": 300, "ADANIPORTS": 400, "INDHOTEL": 1000, "CHOLAFIN": 625,
 }
-
 
 @st.cache_data(ttl=3600)
 def load_fno_universe():
@@ -38,7 +40,6 @@ def load_fno_universe():
     except Exception:
         pass
     return lot_map
-
 
 def compute_15m_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
@@ -88,52 +89,65 @@ def evaluate_df_15m(symbol: str, df: pd.DataFrame, lot_size: int):
 
     s1_high = float(day_df.iloc[:2]["High"].max())
     s1_low = float(day_df.iloc[:2]["Low"].min())
+    day_open = float(day_df.iloc[0]["Open"])
+    day_high = float(day_df["High"].max())
+    day_low = float(day_df["Low"].min())
 
-    for idx in range(len(day_df) - 1, 0, -1):
+    now_bar = day_df.iloc[-1]
+    now_close = float(now_bar["Close"])
+    now_ema = float(now_bar["EMA5"])
+    now_vwap = float(now_bar["VWAP"])
+    now_renko_bull = int(now_bar["RENKO_DIR"]) == 1
+    now_above_200 = pd.isna(now_bar["SMA200"]) or (now_close > float(now_bar["SMA200"]))
+
+    day_move_pct = abs(now_close - day_open) / day_open * 100.0
+    ema_vwap_gap_pct = abs(now_ema - now_vwap) / now_close * 100.0
+    step = 50 if now_close > 3000 else (20 if now_close > 1000 else (10 if now_close > 400 else 5))
+
+    start_idx = max(1, len(day_df) - 2)
+    for idx in range(len(day_df) - 1, start_idx - 1, -1):
         bar, prev = day_df.iloc[idx], day_df.iloc[idx - 1]
-        c_bar = float(bar["Close"])
-        ema_bar, vwap_bar = float(bar["EMA5"]), float(bar["VWAP"])
-        ema_prev, vwap_prev = float(prev["EMA5"]), float(prev["VWAP"])
-        if pd.isna(vwap_bar) or pd.isna(vwap_prev):
+        if pd.isna(bar["VWAP"]) or pd.isna(prev["VWAP"]) or pd.isna(now_vwap):
             continue
 
-        renko_bull = int(bar["RENKO_DIR"]) == 1
-        above_200 = pd.isna(bar["SMA200"]) or (c_bar > float(bar["SMA200"]))
         bar_time = day_df.index[idx].strftime("%H:%M")
-        signal_mode, side, trigger_spot, score = None, None, None, 0
+        signal_mode, side, trigger_spot, strike_str, score = None, None, None, None, 0
 
-        if ema_prev <= vwap_prev and ema_bar > vwap_bar and renko_bull:
-            signal_mode, side, trigger_spot, score = f"⚡ 15m EMA5 ↑ VWAP ({bar_time})", "CE", round(max(c_bar, s1_high), 2), 95
-        elif ema_prev >= vwap_prev and ema_bar < vwap_bar and (not renko_bull):
-            signal_mode, side, trigger_spot, score = f"⚡ 15m EMA5 ↓ VWAP ({bar_time})", "PE", round(min(c_bar, s1_low), 2), 95
-        elif idx <= 3 and ema_bar > vwap_bar and renko_bull and c_bar > s1_high and above_200:
-            signal_mode, side, trigger_spot, score = f"🚀 ORB + VWAP LAUNCH ({bar_time})", "CE", round(s1_high, 2), 90
-        elif idx <= 3 and ema_bar < vwap_bar and (not renko_bull) and c_bar < s1_low and (not above_200):
-            signal_mode, side, trigger_spot, score = f"🚀 ORB + VWAP DROP ({bar_time})", "PE", round(s1_low, 2), 90
-        elif ema_bar > vwap_bar and renko_bull and c_bar > s1_low and float(prev["Low"]) <= float(prev["VWAP"]) * 1.003 and c_bar > float(bar["Open"]) and c_bar > ema_bar:
-            signal_mode, side, trigger_spot, score = f"🧲 VWAP BOUNCE ({bar_time})", "CE", round(float(prev["High"]), 2), 85
-        elif ema_bar < vwap_bar and (not renko_bull) and c_bar < s1_high and float(prev["High"]) >= float(prev["VWAP"]) * 0.997 and c_bar < float(bar["Open"]) and c_bar < ema_bar:
-            signal_mode, side, trigger_spot, score = f"🧲 VWAP REJECT ({bar_time})", "PE", round(float(prev["Low"]), 2), 85
+        if day_move_pct >= 0.80 and ema_vwap_gap_pct >= 0.12:
+            if now_close > s1_high and now_close > now_vwap and now_ema > now_vwap and now_renko_bull and now_above_200:
+                itm = int(np.floor(now_close / step) * step)
+                signal_mode, side, trigger_spot, score = f"🟢 BUY: 15m Trend ({bar_time})", "BUY CE", round(s1_high, 2), 95
+                strike_str = f"{symbol} {itm} CE (BUY)"
+            elif now_close < s1_low and now_close < now_vwap and now_ema < now_vwap and (not now_renko_bull) and (not now_above_200):
+                itm = int(np.ceil(now_close / step) * step)
+                signal_mode, side, trigger_spot, score = f"🔴 BUY: 15m Drop ({bar_time})", "BUY PE", round(s1_low, 2), 95
+                strike_str = f"{symbol} {itm} PE (BUY)"
+
+        if not signal_mode and len(day_df) >= 4:
+            if (now_ema <= now_vwap or not now_renko_bull) and now_close < day_high * 0.998:
+                otm_ce = int(np.ceil(max(now_close, day_high) / step) * step)
+                signal_mode, side, trigger_spot, score = f"🟠 SHORT CE: Stall/Reject ({bar_time})", "SHORT CE", round(day_high, 2), 88
+                strike_str = f"{symbol} {otm_ce} CE (SELL)"
+            elif (now_ema >= now_vwap and now_renko_bull) and now_close > day_low * 1.002 and day_move_pct < 0.80:
+                otm_pe = int(np.floor(min(now_close, day_low) / step) * step)
+                signal_mode, side, trigger_spot, score = f"🔵 SHORT PE: Floor Hold ({bar_time})", "SHORT PE", round(day_low, 2), 85
+                strike_str = f"{symbol} {otm_pe} PE (SELL)"
 
         if signal_mode:
-            live_close = float(day_df["Close"].iloc[-1])
-            step = 50 if live_close > 3000 else (20 if live_close > 1000 else (10 if live_close > 400 else 5))
-            atm_strike = int(round(live_close / step) * step)
             return {
                 "SCORE": score, "SYMBOL": symbol, "SIDE": side, "SIGNAL": signal_mode,
-                "SPOT": round(live_close, 2), "TRIGGER": trigger_spot,
-                "EMA5": round(float(day_df["EMA5"].iloc[-1]), 2), "VWAP": round(float(day_df["VWAP"].iloc[-1]), 2),
-                "STRIKE": f"{symbol} {atm_strike} {side}", "LOT": lot_size, "MAX_SL_PTS": round(1500.0 / lot_size, 2),
+                "SPOT": round(now_close, 2), "TRIGGER": trigger_spot,
+                "EMA5": round(now_ema, 2), "VWAP": round(now_vwap, 2),
+                "STRIKE": strike_str, "LOT": lot_size, "MAX_SL_PTS": round(1500.0 / lot_size, 2),
             }
     return None
-
 
 @st.cache_data(ttl=60, show_spinner=False)
 def fetch_web_strike_ltp(strike_label: str) -> str:
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"}
-    search_url = "https://" + "https://google.com"
+    clean_q = strike_label.replace("(BUY)", "").replace("(SELL)", "").strip()
     try:
-        resp = requests.get(search_url, params={"q": f"{strike_label} option price LTP NSE", "hl": "en"}, headers=headers, timeout=5)
+        resp = requests.get("https://google.com", params={"q": f"{clean_q} option price LTP NSE", "hl": "en"}, headers=headers, timeout=5)
         if resp.status_code != 200:
             return "Check Dhan ↗"
         text = re.sub(r"<[^>]+>", " ", resp.text)
@@ -192,9 +206,8 @@ def run_two_stage_scanner(max_rows: int = 18):
 
     return pd.DataFrame(top_setups), len(symbols), fetched_count
 
-
 st.title("⚡ MAHAKAAL 15m Crossover & Pullback Radar")
-st.caption("Stage 1: Scans NSE F&O stocks (Morning Bias + 15m EMA5×VWAP + Confirmed Bounce) → Stage 2: Fetches Web LTP & Dhan Chain ONLY for Top 15–20 setups.")
+st.caption("Dual-Engine Scanner: Routes >=0.80% Trend Breakouts to BUY (1-Step ITM) and Stalled/Rejected Setups to SHORT CE/PE (1-Step OTM).")
 
 col1, col2, col3 = st.columns(list((1.2, 1.2, 2.6)))
 with col1:
@@ -248,13 +261,19 @@ else:
     updated_rows = list()
     for _, r in edited_df.iterrows():
         entry, lot = float(r["ENTRY_₹"] or 0.0), int(r["LOT"])
+        is_short = "SHORT" in str(r["SIDE"])
         if entry > 0 and lot > 0:
-            r["SL_₹"] = round(max(0.05, entry - (1500.0 / lot)), 2)
-            r["LOCK_BE_₹"] = round(entry + (1000.0 / lot), 2)
-            r["T1_₹"] = round(entry + (2000.0 / lot), 2)
+            if is_short:
+                r["SL_₹"] = round(entry + (1500.0 / lot), 2)
+                r["LOCK_BE_₹"] = round(max(0.05, entry - (1000.0 / lot)), 2)
+                r["T1_₹"] = round(max(0.05, entry - (2000.0 / lot)), 2)
+            else:
+                r["SL_₹"] = round(max(0.05, entry - (1500.0 / lot)), 2)
+                r["LOCK_BE_₹"] = round(entry + (1000.0 / lot), 2)
+                r["T1_₹"] = round(entry + (2000.0 / lot), 2)
         updated_rows.append(r)
 
     if any(r["ENTRY_₹"] > 0 for r in updated_rows):
-        st.markdown("### 🎯 Active 1-Lot Risk Levels")
-        active_df = pd.DataFrame([r for r in updated_rows if r["ENTRY_₹"] > 0])[list(("STRIKE", "LOT", "ENTRY_₹", "SL_₹", "LOCK_BE_₹", "T1_₹"))]
+        st.markdown("### 🎯 Active 1-Lot Risk Levels (Auto-Adjusted for BUY vs. SHORT)")
+        active_df = pd.DataFrame([r for r in updated_rows if r["ENTRY_₹"] > 0])[list(("SIDE", "STRIKE", "LOT", "ENTRY_₹", "SL_₹", "LOCK_BE_₹", "T1_₹"))]
         st.dataframe(active_df, hide_index=True, use_container_width=True)
