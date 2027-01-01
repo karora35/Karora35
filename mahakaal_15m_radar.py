@@ -73,6 +73,86 @@ def compute_15m_indicators(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+
+
+
+
+def evaluate_df_15m(symbol: str, df: pd.DataFrame, lot_size: int):
+    if df is None or len(df) < 15:
+        return None
+    df = df.dropna(subset=list(("Close", "High", "Low", "Open"))).copy()
+    if len(df) < 15:
+        return None
+
+    df.index = df.index.tz_localize("UTC").tz_convert(IST) if df.index.tz is None else df.index.tz_convert(IST)
+    df = compute_15m_indicators(df)
+    day_df = df[df.index.date == df.index[-1].date()]
+    if len(day_df) < 3:
+        return None
+
+    s1_high = float(day_df.iloc[:2]["High"].max())
+    s1_low = float(day_df.iloc[:2]["Low"].min())
+    day_open = float(day_df.iloc[0]["Open"])
+    day_high = float(day_df["High"].max())
+    day_low = float(day_df["Low"].min())
+
+    now_bar = day_df.iloc[-1]
+    now_close = float(now_bar["Close"])
+    now_ema = float(now_bar["EMA5"])
+    now_vwap = float(now_bar["VWAP"])
+    now_renko_bull = int(now_bar["RENKO_DIR"]) == 1
+    now_above_200 = pd.isna(now_bar["SMA200"]) or (now_close > float(now_bar["SMA200"]))
+
+    day_move_pct = abs(now_close - day_open) / day_open * 100.0
+    ema_vwap_gap_pct = abs(now_ema - now_vwap) / now_close * 100.0
+    step = 50 if now_close > 3000 else (20 if now_close > 1000 else (10 if now_close > 400 else 5))
+
+    for idx in range(1, len(day_df)):
+        bar, prev = day_df.iloc[idx], day_df.iloc[idx - 1]
+        if pd.isna(bar["VWAP"]) or pd.isna(prev["VWAP"]) or pd.isna(now_vwap):
+            continue
+
+        c_bar = float(bar["Close"])
+        ema_bar, vwap_bar = float(bar["EMA5"]), float(bar["VWAP"])
+        ema_prev, vwap_prev = float(prev["EMA5"]), float(prev["VWAP"])
+        renko_bull = int(bar["RENKO_DIR"]) == 1
+        trigger_time = day_df.index[idx].strftime("%H:%M IST")
+
+        signal_mode, side, trigger_spot, strike_str, score = None, None, None, None, 0
+
+        if day_move_pct >= 0.80 and ema_vwap_gap_pct >= 0.12:
+            if now_close > s1_high and now_close > now_vwap and now_ema > now_vwap and now_renko_bull and now_above_200:
+                if (ema_prev <= vwap_prev and ema_bar > vwap_bar and renko_bull) or (idx >= 2 and c_bar > s1_high and ema_bar > vwap_bar and renko_bull):
+                    itm = int(np.floor(now_close / step) * step)
+                    signal_mode, side, trigger_spot, score = "🟢 BUY: 15m Breakout", "BUY CE", round(s1_high, 2), 95
+                    strike_str = f"{symbol} {itm} CE (BUY)"
+            elif now_close < s1_low and now_close < now_vwap and now_ema < now_vwap and (not now_renko_bull) and (not now_above_200):
+                if (ema_prev >= vwap_prev and ema_bar < vwap_bar and (not renko_bull)) or (idx >= 2 and c_bar < s1_low and ema_bar < vwap_bar and (not renko_bull)):
+                    itm = int(np.ceil(now_close / step) * step)
+                    signal_mode, side, trigger_spot, score = "🔴 BUY: 15m Breakdown", "BUY PE", round(s1_low, 2), 95
+                    strike_str = f"{symbol} {itm} PE (BUY)"
+
+        if not signal_mode and idx >= 3 and len(day_df) >= 4:
+            if (now_ema <= now_vwap or not now_renko_bull) and now_close < day_high * 0.998:
+                if (ema_prev >= vwap_prev and ema_bar < vwap_bar) or (not renko_bull and int(prev["RENKO_DIR"]) == 1):
+                    otm_ce = int(np.ceil(max(now_close, day_high) / step) * step)
+                    signal_mode, side, trigger_spot, score = "🟠 SHORT CE: Reject/Stall", "SHORT CE", round(day_high, 2), 88
+                    strike_str = f"{symbol} {otm_ce} CE (SELL)"
+            elif (now_ema >= now_vwap and now_renko_bull) and now_close > day_low * 1.002 and day_move_pct < 0.80:
+                if (ema_prev <= vwap_prev and ema_bar > vwap_bar) or (renko_bull and int(prev["RENKO_DIR"]) == -1):
+                    otm_pe = int(np.floor(min(now_close, day_low) / step) * step)
+                    signal_mode, side, trigger_spot, score = "🔵 SHORT PE: Floor Hold", "SHORT PE", round(day_low, 2), 85
+                    strike_str = f"{symbol} {otm_pe} PE (SELL)"
+
+        if signal_mode:
+            return {
+                "TRIGGER_TIME": trigger_time, "SCORE": score, "SYMBOL": symbol, "SIDE": side,
+                "SIGNAL": signal_mode, "SPOT": round(now_close, 2), "TRIGGER": trigger_spot,
+                "EMA5": round(now_ema, 2), "VWAP": round(now_vwap, 2),
+                "STRIKE": strike_str, "LOT": lot_size, "MAX_SL_PTS": round(1500.0 / lot_size, 2),
+            }
+    return None
+
 @st.cache_data(ttl=60, show_spinner=False)
 def fetch_web_strike_ltp(strike_label: str) -> str:
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"}
@@ -89,6 +169,7 @@ def fetch_web_strike_ltp(strike_label: str) -> str:
     except Exception:
         pass
     return "Check Dhan ↗"
+
 
 
 
@@ -149,9 +230,18 @@ with col3:
     now_ist = datetime.now(IST)
     st.info(f"**IST:** `{now_ist.strftime('%H:%M:%S')}` | 1-Lot Only · Hard SL `-₹1,500` · Lock BE `+₹1,000` · Cutoff `14:45 IST`")
 
+if "first_seen" not in st.session_state:
+    st.session_state.first_seen = {}
+
 if "radar_df" not in st.session_state or run_btn:
     with st.spinner("Batch-scanning NSE F&O stocks on 15m & fetching Top Strike LTPs..."):
         df_res, total_syms, fetched_syms = run_two_stage_scanner(max_rows=top_n)
+        if not df_res.empty:
+            for i, r in df_res.iterrows():
+                key = f"{r['SYMBOL']}_{r['SIDE']}"
+                if key not in st.session_state.first_seen:
+                    st.session_state.first_seen[key] = r["TRIGGER_TIME"]
+                df_res.at[i, "TRIGGER_TIME"] = st.session_state.first_seen[key]
         st.session_state.radar_df = df_res
         st.session_state.scan_stats = (total_syms, fetched_syms)
         st.session_state.last_scan = datetime.now(IST).strftime("%H:%M:%S")
@@ -166,6 +256,7 @@ else:
     edited_df = st.data_editor(
         df_radar,
         column_config={
+            "TRIGGER_TIME": st.column_config.TextColumn("TRIGGER TIME"),
             "SCORE": st.column_config.NumberColumn("SCORE", format="%d"),
             "SYMBOL": st.column_config.TextColumn("SYMBOL"),
             "SIDE": st.column_config.TextColumn("SIDE"),
@@ -206,5 +297,5 @@ else:
 
     if any(r["ENTRY_₹"] > 0 for r in updated_rows):
         st.markdown("### 🎯 Active 1-Lot Risk Levels (Auto-Adjusted for BUY vs. SHORT)")
-        active_df = pd.DataFrame([r for r in updated_rows if r["ENTRY_₹"] > 0])[list(("SIDE", "STRIKE", "LOT", "ENTRY_₹", "SL_₹", "LOCK_BE_₹", "T1_₹"))]
+        active_df = pd.DataFrame([r for r in updated_rows if r["ENTRY_₹"] > 0])[list(("TRIGGER_TIME", "SIDE", "STRIKE", "LOT", "ENTRY_₹", "SL_₹", "LOCK_BE_₹", "T1_₹"))]
         st.dataframe(active_df, hide_index=True, use_container_width=True)
