@@ -19,6 +19,59 @@ st.set_page_config(
 # ---------------------------------------------------------
 # 1. F&O UNIVERSE & VERIFIED LOT SIZES
 # ---------------------------------------------------------
+CORE_FNO_FALLBACK = {
+    "RELIANCE": 250, "HDFCBANK": 550, "ICICIBANK": 700, "INFY": 400, "TCS": 175,
+    "SBIN": 750, "AXISBANK": 625, "KOTAKBANK": 400, "LT": 150, "BHARTIARTL": 475,
+    "BAJFINANCE": 125, "TATAMOTORS": 550, "TATASTEEL": 5500, "SUNPHARMA": 350,
+    "PERSISTENT": 125, "DIXON": 100, "COFORGE": 150, "DMART": 150, "NYKAA": 3125,
+    "BHEL": 2625, "RECLTD": 1000, "PETRONET": 3000, "CROMPTON": 1800, "DATAPATTNS": 150,
+    "FORCEMOT": 100, "PATANJALI": 300, "SWIGGY": 1250, "TRENT": 100, "HAL": 150,
+    "BEL": 2850, "MAZDOCK": 175, "POLYCAB": 125, "TIINDIA": 150, "INDIGO": 150,
+}
+
+@st.cache_data(ttl=3600)
+def load_fno_universe():
+    lot_map = dict(CORE_FNO_FALLBACK)
+    try:
+        df_lots = pd.read_csv("fo_mktlots.csv")
+        df_lots.columns = [c.strip().upper() for c in df_lots.columns]
+        sym_col = [c for c in df_lots.columns if "SYMBOL" in c][0]
+        lot_col = [c for c in df_lots.columns if "LOT" in c or "JAN" in c or "FEB" in c][-1]
+        for _, r in df_lots.iterrows():
+            s = str(r[sym_col]).strip().upper()
+            val = pd.to_numeric(r[lot_col], errors="coerce")
+            if s and pd.notna(val) and val > 0 and s not in ("SYMBOL", "UNDERLYING"):
+                lot_map[s] = int(val)
+    except Exception:
+        pass
+
+    try:
+        tv_url = "https://tradingview.com"
+        payload = {
+            "filter": [
+                {"left": "exchange", "operation": "equal", "right": "NSE"},
+                {"left": "close", "operation": "in_range", "right": list((15, 15000))},
+                {"left": "volume", "operation": "greater", "right": 100000},
+            ],
+            "options": {"lang": "en"},
+            "symbols": {"query": {"types": list(("stock",))}, "tickers": list()},
+            "columns": list(("name", "close", "change", "volume")),
+            "sort": {"sortBy": "volume", "sortOrder": "desc"},
+            "range": list((0, 250)),
+        }
+        r = requests.post(tv_url, json=payload, timeout=10).json()
+        for item in r.get("data", []):
+            sym = item["d"][0].upper()
+            if sym not in lot_map:
+                lot_map[sym] = 250
+    except Exception:
+        pass
+
+    return lot_map
+
+
+
+
 @st.cache_data(ttl=3600)
 def load_fno_universe():
     """Loads F&O symbols + lot sizes from local fo_mktlots.csv or TradingView India F&O."""
@@ -160,6 +213,7 @@ def evaluate_stock_15m(symbol: str, lot_size: int):
         dist_ema_pct = abs(c_live - ema_live) / c_live * 100
         if dist_ema_pct > 0.65:
             return None  # Over-stretched, wait for retest
+
 
         # Morning Bias Rule (blocks DMART-style counter-bias traps)
         morning_bull_ok = (ema_live > vwap_live) and renko_bull
