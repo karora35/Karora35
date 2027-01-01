@@ -73,9 +73,6 @@ def compute_15m_indicators(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-
-evaluate_df_15m()
-
 @st.cache_data(ttl=60, show_spinner=False)
 def fetch_web_strike_ltp(strike_label: str) -> str:
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"}
