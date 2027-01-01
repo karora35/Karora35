@@ -177,10 +177,11 @@ def compute_15m_indicators(df: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------
 def evaluate_stock_15m(symbol: str, lot_size: int):
     try:
-        tk = yf.Ticker(f"{symbol}.NS")
-        df = tk.history(period="5d", interval="15m", prepost=False)
+        df = yf.download(f"{symbol}.NS", period="5d", interval="15m", progress=False, auto_adjust=False)
         if df is None or len(df) < 15:
             return None
+        if isinstance(df.columns, pd.MultiIndex):
+            df.columns = df.columns.get_level_values(0)
 
         if df.index.tz is None:
             df.index = df.index.tz_localize("UTC").tz_convert(IST)
@@ -190,115 +191,79 @@ def evaluate_stock_15m(symbol: str, lot_size: int):
         df = compute_15m_indicators(df)
         today = df.index[-1].date()
         day_df = df[df.index.date == today]
-        if len(day_df) < 2:
+        if len(day_df) < 3:
             return None
 
-        # Morning Range Box (first 2 x 15m candles: 09:15-09:45)
         orb_df = day_df.iloc[:2]
-        s1_high = orb_df["High"].max()
-        s1_low = orb_df["Low"].min()
+        s1_high = float(orb_df["High"].max())
+        s1_low = float(orb_df["Low"].min())
 
-        live = day_df.iloc[-1]
-        prev = day_df.iloc[-2]
-        prev2 = day_df.iloc[-3] if len(day_df) >= 3 else prev
+        # Scan today's 15m candles (most recent first) so intraday crossovers stay visible
+        for idx in range(len(day_df) - 1, 0, -1):
+            bar = day_df.iloc[idx]
+            prev = day_df.iloc[idx - 1]
+            c_bar = float(bar["Close"])
+            ema_bar, vwap_bar = float(bar["EMA5"]), float(bar["VWAP"])
+            ema_prev, vwap_prev = float(prev["EMA5"]), float(prev["VWAP"])
+            renko_bull = int(bar["RENKO_DIR"]) == 1
+            above_200 = pd.isna(bar["SMA200"]) or (c_bar > float(bar["SMA200"]))
+            bar_time = day_df.index[idx].strftime("%H:%M")
 
-        c_live, ema_live, vwap_live = live["Close"], live["EMA5"], live["VWAP"]
-        ema_prev, vwap_prev = prev["EMA5"], prev["VWAP"]
-        renko_bull = live["RENKO_DIR"] == 1
-        above_200 = pd.isna(live["SMA200"]) or (c_live > live["SMA200"])
-        vwap_slope_up = vwap_live >= prev2["VWAP"]
-        vwap_slope_dn = vwap_live <= prev2["VWAP"]
+            signal_mode, side, trigger_spot, score = None, None, None, 0
 
-        # 5 EMA Magnet check (avoid chasing over-extended candles)
-        dist_ema_pct = abs(c_live - ema_live) / c_live * 100
-        if dist_ema_pct > 1.5:
-            return None  # Over-stretched, wait for retest
+            # 1. 15m EMA5 x VWAP Crossover
+            if ema_prev <= vwap_prev and ema_bar > vwap_bar and renko_bull:
+                signal_mode = f"⚡ 15m EMA5 ↑ VWAP ({bar_time})"
+                side, trigger_spot, score = "CE", round(max(c_bar, s1_high), 2), 95
+            elif ema_prev >= vwap_prev and ema_bar < vwap_bar and (not renko_bull):
+                signal_mode = f"⚡ 15m EMA5 ↓ VWAP ({bar_time})"
+                side, trigger_spot, score = "PE", round(min(c_bar, s1_low), 2), 95
 
+            # 2. Morning ORB + VWAP Launch (09:15-10:00)
+            elif idx <= 3 and ema_bar > vwap_bar and renko_bull and c_bar > s1_high and above_200:
+                signal_mode = f"🚀 ORB + VWAP LAUNCH ({bar_time})"
+                side, trigger_spot, score = "CE", round(s1_high, 2), 90
+            elif idx <= 3 and ema_bar < vwap_bar and (not renko_bull) and c_bar < s1_low and (not above_200):
+                signal_mode = f"🚀 ORB + VWAP DROP ({bar_time})"
+                side, trigger_spot, score = "PE", round(s1_low, 2), 90
 
-        # Morning Bias Rule (blocks DMART-style counter-bias traps)
-        morning_bull_ok = (ema_live > vwap_live) and renko_bull
-        morning_bear_ok = (ema_live < vwap_live) and (not renko_bull)
+            # 3. Confirmed VWAP Pullback Bounce / Rejection
+            elif (
+                ema_bar > vwap_bar and renko_bull and c_bar > s1_low
+                and float(prev["Low"]) <= float(prev["VWAP"]) * 1.003
+                and c_bar > float(bar["Open"]) and c_bar > ema_bar
+            ):
+                signal_mode = f"🧲 VWAP BOUNCE ({bar_time})"
+                side, trigger_spot, score = "CE", round(float(prev["High"]), 2), 85
+            elif (
+                ema_bar < vwap_bar and (not renko_bull) and c_bar < s1_high
+                and float(prev["High"]) >= float(prev["VWAP"]) * 0.997
+                and c_bar < float(bar["Open"]) and c_bar < ema_bar
+            ):
+                signal_mode = f"🧲 VWAP REJECT ({bar_time})"
+                side, trigger_spot, score = "PE", round(float(prev["Low"]), 2), 85
 
-        signal_mode = None
-        side = None
-        trigger_spot = None
-        score = 0
-
-        # MODE A: Real-Time 15m EMA5 x VWAP Crossover
-        if ema_prev <= vwap_prev and ema_live > vwap_live and renko_bull and above_200 and vwap_slope_up:
-            signal_mode = "⚡ LIVE 15m EMA5 ↑ VWAP"
-            side = "CE"
-            trigger_spot = round(max(c_live, s1_high), 2)
-            score = 95
-        elif ema_prev >= vwap_prev and ema_live < vwap_live and (not renko_bull) and (not above_200) and vwap_slope_dn:
-            signal_mode = "⚡ LIVE 15m EMA5 ↓ VWAP"
-            side = "PE"
-            trigger_spot = round(min(c_live, s1_low), 2)
-            score = 95
-
-        # MODE B: 09:18-09:45 ORB + VWAP Launch (DATAPATTNS style)
-        elif len(day_df) <= 3 and morning_bull_ok and c_live > s1_high and above_200:
-            signal_mode = "🚀 ORB + VWAP LAUNCH"
-            side = "CE"
-            trigger_spot = round(s1_high, 2)
-            score = 90
-        elif len(day_df) <= 3 and morning_bear_ok and c_live < s1_low and (not above_200):
-            signal_mode = "🚀 ORB + VWAP BREAKDOWN"
-            side = "PE"
-            trigger_spot = round(s1_low, 2)
-            score = 90
-
-        # MODE C: Confirmed Healthy Pullback Bounce (holds VWAP + Green Renko + S1 Floor)
-        elif (
-            morning_bull_ok
-            and c_live > s1_low
-            and above_200
-            and (prev["Low"] <= prev["VWAP"] * 1.002 or prev["Low"] <= prev["EMA5"] * 1.001)
-            and c_live > live["Open"]
-            and c_live > ema_live
-            and c_live > prev["High"]
-        ):
-            signal_mode = "🧲 CONFIRMED VWAP BOUNCE"
-            side = "CE"
-            trigger_spot = round(prev["High"], 2)
-            score = 85
-        elif (
-            morning_bear_ok
-            and c_live < s1_high
-            and (not above_200)
-            and (prev["High"] >= prev["VWAP"] * 0.998 or prev["High"] >= prev["EMA5"] * 0.999)
-            and c_live < live["Open"]
-            and c_live < ema_live
-            and c_live < prev["Low"]
-        ):
-            signal_mode = "🧲 CONFIRMED VWAP REJECT"
-            side = "PE"
-            trigger_spot = round(prev["Low"], 2)
-            score = 85
-
-        if not signal_mode:
-            return None
-
-        # Determine nearest ATM Strike
-        step = 50 if c_live > 3000 else (20 if c_live > 1000 else (10 if c_live > 400 else 5))
-        atm_strike = int(round(c_live / step) * step)
-        max_sl_pts = round(1500.0 / lot_size, 2)
-
-        return {
-            "SCORE": score,
-            "SYMBOL": symbol,
-            "SIDE": side,
-            "SIGNAL": signal_mode,
-            "SPOT": round(c_live, 2),
-            "TRIGGER": trigger_spot,
-            "EMA5": round(ema_live, 2),
-            "VWAP": round(vwap_live, 2),
-            "STRIKE": f"{symbol} {atm_strike} {side}",
-            "LOT": lot_size,
-            "MAX_SL_PTS": max_sl_pts,
-        }
+            if signal_mode:
+                live_close = float(day_df["Close"].iloc[-1])
+                step = 50 if live_close > 3000 else (20 if live_close > 1000 else (10 if live_close > 400 else 5))
+                atm_strike = int(round(live_close / step) * step)
+                return {
+                    "SCORE": score,
+                    "SYMBOL": symbol,
+                    "SIDE": side,
+                    "SIGNAL": signal_mode,
+                    "SPOT": round(live_close, 2),
+                    "TRIGGER": trigger_spot,
+                    "EMA5": round(float(day_df["EMA5"].iloc[-1]), 2),
+                    "VWAP": round(float(day_df["VWAP"].iloc[-1]), 2),
+                    "STRIKE": f"{symbol} {atm_strike} {side}",
+                    "LOT": lot_size,
+                    "MAX_SL_PTS": round(1500.0 / lot_size, 2),
+                }
+        return None
     except Exception:
         return None
+
 # ---------------------------------------------------------
 # 4. STAGE-2 TARGETED GOOGLE / WEB LTP LOOKUP (TOP 15-20 ONLY)
 # ---------------------------------------------------------
