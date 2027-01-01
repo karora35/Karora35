@@ -211,7 +211,7 @@ def evaluate_stock_15m(symbol: str, lot_size: int):
 
         # 5 EMA Magnet check (avoid chasing over-extended candles)
         dist_ema_pct = abs(c_live - ema_live) / c_live * 100
-        if dist_ema_pct > 0.65:
+        if dist_ema_pct > 1.5:
             return None  # Over-stretched, wait for retest
 
 
