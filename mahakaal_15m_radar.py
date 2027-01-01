@@ -74,73 +74,7 @@ def compute_15m_indicators(df: pd.DataFrame) -> pd.DataFrame:
 
 
 
-def evaluate_df_15m(symbol: str, df: pd.DataFrame, lot_size: int):
-    if df is None or len(df) < 15:
-        return None
-    df = df.dropna(subset=list(("Close", "High", "Low", "Open"))).copy()
-    if len(df) < 15:
-        return None
-
-    df.index = df.index.tz_localize("UTC").tz_convert(IST) if df.index.tz is None else df.index.tz_convert(IST)
-    df = compute_15m_indicators(df)
-    day_df = df[df.index.date == df.index[-1].date()]
-    if len(day_df) < 3:
-        return None
-
-    s1_high = float(day_df.iloc[:2]["High"].max())
-    s1_low = float(day_df.iloc[:2]["Low"].min())
-    day_open = float(day_df.iloc[0]["Open"])
-    day_high = float(day_df["High"].max())
-    day_low = float(day_df["Low"].min())
-
-    now_bar = day_df.iloc[-1]
-    now_close = float(now_bar["Close"])
-    now_ema = float(now_bar["EMA5"])
-    now_vwap = float(now_bar["VWAP"])
-    now_renko_bull = int(now_bar["RENKO_DIR"]) == 1
-    now_above_200 = pd.isna(now_bar["SMA200"]) or (now_close > float(now_bar["SMA200"]))
-
-    day_move_pct = abs(now_close - day_open) / day_open * 100.0
-    ema_vwap_gap_pct = abs(now_ema - now_vwap) / now_close * 100.0
-    step = 50 if now_close > 3000 else (20 if now_close > 1000 else (10 if now_close > 400 else 5))
-
-    start_idx = max(1, len(day_df) - 2)
-    for idx in range(len(day_df) - 1, start_idx - 1, -1):
-        bar, prev = day_df.iloc[idx], day_df.iloc[idx - 1]
-        if pd.isna(bar["VWAP"]) or pd.isna(prev["VWAP"]) or pd.isna(now_vwap):
-            continue
-
-        bar_time = day_df.index[idx].strftime("%H:%M")
-        signal_mode, side, trigger_spot, strike_str, score = None, None, None, None, 0
-
-        if day_move_pct >= 0.80 and ema_vwap_gap_pct >= 0.12:
-            if now_close > s1_high and now_close > now_vwap and now_ema > now_vwap and now_renko_bull and now_above_200:
-                itm = int(np.floor(now_close / step) * step)
-                signal_mode, side, trigger_spot, score = f"🟢 BUY: 15m Trend ({bar_time})", "BUY CE", round(s1_high, 2), 95
-                strike_str = f"{symbol} {itm} CE (BUY)"
-            elif now_close < s1_low and now_close < now_vwap and now_ema < now_vwap and (not now_renko_bull) and (not now_above_200):
-                itm = int(np.ceil(now_close / step) * step)
-                signal_mode, side, trigger_spot, score = f"🔴 BUY: 15m Drop ({bar_time})", "BUY PE", round(s1_low, 2), 95
-                strike_str = f"{symbol} {itm} PE (BUY)"
-
-        if not signal_mode and len(day_df) >= 4:
-            if (now_ema <= now_vwap or not now_renko_bull) and now_close < day_high * 0.998:
-                otm_ce = int(np.ceil(max(now_close, day_high) / step) * step)
-                signal_mode, side, trigger_spot, score = f"🟠 SHORT CE: Stall/Reject ({bar_time})", "SHORT CE", round(day_high, 2), 88
-                strike_str = f"{symbol} {otm_ce} CE (SELL)"
-            elif (now_ema >= now_vwap and now_renko_bull) and now_close > day_low * 1.002 and day_move_pct < 0.80:
-                otm_pe = int(np.floor(min(now_close, day_low) / step) * step)
-                signal_mode, side, trigger_spot, score = f"🔵 SHORT PE: Floor Hold ({bar_time})", "SHORT PE", round(day_low, 2), 85
-                strike_str = f"{symbol} {otm_pe} PE (SELL)"
-
-        if signal_mode:
-            return {
-                "SCORE": score, "SYMBOL": symbol, "SIDE": side, "SIGNAL": signal_mode,
-                "SPOT": round(now_close, 2), "TRIGGER": trigger_spot,
-                "EMA5": round(now_ema, 2), "VWAP": round(now_vwap, 2),
-                "STRIKE": strike_str, "LOT": lot_size, "MAX_SL_PTS": round(1500.0 / lot_size, 2),
-            }
-    return None
+evaluate_df_15m()
 
 @st.cache_data(ttl=60, show_spinner=False)
 def fetch_web_strike_ltp(strike_label: str) -> str:
