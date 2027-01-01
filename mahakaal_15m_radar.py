@@ -38,7 +38,7 @@ def load_fno_universe():
 
     # Fallback / live active movers from TradingView India scanner
     try:
-        tv_url = "https://tradingview.com"
+                tv_url = "https://tradingview.com"
         payload = {
             "filter": [
                 {"left": "exchange", "operation": "equal", "right": "NSE"},
@@ -51,6 +51,7 @@ def load_fno_universe():
             "sort": {"sortBy": "volume", "sortOrder": "desc"},
             "range":,
         }
+
         r = requests.post(tv_url, json=payload, timeout=10).json()
         for item in r.get("data", []):
             sym = item["d"][0].upper()
