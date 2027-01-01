@@ -42,14 +42,14 @@ def load_fno_universe():
         payload = {
             "filter": [
                 {"left": "exchange", "operation": "equal", "right": "NSE"},
-                {"left": "close", "operation": "in_range", "right": [15, 15000]},
+                {"left": "close", "operation": "in_range", "right": list((15, 15000))},
                 {"left": "volume", "operation": "greater", "right": 100000},
             ],
             "options": {"lang": "en"},
-            "symbols": {"query": {"types": ["stock"]}, "tickers": []},
-            "columns": ["name", "close", "change", "volume"],
+            "symbols": {"query": {"types": list(("stock",))}, "tickers": list()},
+            "columns": list(("name", "close", "change", "volume")),
             "sort": {"sortBy": "volume", "sortOrder": "desc"},
-            "range":,
+            "range": list((0, 250)),
         }
 
 
